@@ -31,6 +31,13 @@ interface ObservatorySceneProps {
   preset: CameraPreset;
   lang: Lang;
   onTooltip: (info: TooltipInfo | null) => void;
+  /**
+   * true (default): OrbitControls drag/zoom are live, for free exploration.
+   * false: the camera only follows `preset`, so wheel and touch scroll the page instead of zooming.
+   */
+  interactive?: boolean;
+  /** Called once when WebGL cannot start, so the parent can swap in a 2D fallback. */
+  onUnavailable?: () => void;
 }
 
 function createGlowTexture(inner: string, mid: string): THREE.CanvasTexture {
@@ -65,7 +72,14 @@ const PRESET_POS: Record<CameraPreset, { target: [number, number, number]; pos: 
   jeju: { target: [8.5, 0.9, 0], pos: [14.5, 3.8, 4.4] },
 };
 
-export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: ObservatorySceneProps) {
+export function ObservatoryScene({
+  snapshot,
+  preset,
+  lang,
+  onTooltip,
+  interactive = true,
+  onUnavailable,
+}: ObservatorySceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [webglError, setWebglError] = useState(false);
 
@@ -73,14 +87,23 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
   const langRef = useRef(lang);
   const tooltipRef = useRef(onTooltip);
   const flyToRef = useRef<((p: CameraPreset) => void) | null>(null);
+  const setInteractiveRef = useRef<((on: boolean) => void) | null>(null);
+  const interactiveRef = useRef(interactive);
+  const unavailableRef = useRef(onUnavailable);
 
   snapshotRef.current = snapshot;
   langRef.current = lang;
   tooltipRef.current = onTooltip;
+  interactiveRef.current = interactive;
+  unavailableRef.current = onUnavailable;
 
   useEffect(() => {
     flyToRef.current?.(preset);
   }, [preset]);
+
+  useEffect(() => {
+    setInteractiveRef.current?.(interactive);
+  }, [interactive]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -91,6 +114,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     } catch {
       setWebglError(true);
+      unavailableRef.current?.();
       return;
     }
 
@@ -126,6 +150,15 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
       camTweenTarget?.kill();
     };
     controls.addEventListener('start', cancelFlyTo);
+
+    const setInteractive = (on: boolean) => {
+      controls.enabled = on;
+      // let wheel and touch fall through to the page while the story drives the camera
+      renderer.domElement.style.pointerEvents = on ? 'auto' : 'none';
+      renderer.domElement.style.touchAction = on ? 'none' : 'auto';
+    };
+    setInteractive(interactiveRef.current);
+    setInteractiveRef.current = setInteractive;
 
     flyToRef.current = (p: CameraPreset) => {
       const cfg = PRESET_POS[p];
@@ -628,6 +661,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
       cancelAnimationFrame(rafId);
       cancelFlyTo();
       flyToRef.current = null;
+      setInteractiveRef.current = null;
       controls.removeEventListener('start', cancelFlyTo);
       controls.dispose();
       window.removeEventListener('pointermove', onPointerMove);
