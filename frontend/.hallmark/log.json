@@ -1,0 +1,15 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "app",
+  "theme": "midnight",
+  "shape": "app screen",
+  "hero": "Corridor",
+  "nav": "fixed solid bar",
+  "footer": "mast",
+  "signature": "headline on the sun-to-earth path",
+  "prompt": "SOLARIS space weather dashboard",
+  "date": "2026-12-21"
+ }
+]
