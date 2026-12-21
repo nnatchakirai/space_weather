@@ -98,13 +98,13 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     const height = container.clientHeight || window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
-    renderer.setClearColor(0x030610, 1);
+    renderer.setClearColor(0x090807, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.02;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x030610, 0.0085);
+    scene.fog = new THREE.FogExp2(0x090807, 0.0085);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
     camera.position.set(...PRESET_POS.overview.pos);
@@ -146,21 +146,21 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
       });
     };
 
-    // Official Three.js EffectComposer + UnrealBloomPass + OutputPass
+    // Official Three.js EffectComposer + UnrealBloomPass + OutputPass (restrained physical bloom)
     const composer = new EffectComposer(renderer);
     const renderPass = new RenderPass(scene, camera);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.72, 0.52, 0.28);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.45, 0.42);
     const outputPass = new OutputPass();
     composer.addPass(renderPass);
     composer.addPass(bloomPass);
     composer.addPass(outputPass);
 
     // Lighting
-    scene.add(new THREE.AmbientLight(0x4b6a9c, 0.95));
-    const sunLight = new THREE.PointLight(0xffd28a, 58, 95, 1.2);
+    scene.add(new THREE.AmbientLight(0x6d6a64, 0.92));
+    const sunLight = new THREE.PointLight(0xf6c58b, 56, 95, 1.2);
     sunLight.position.set(-10.5, 0, 0);
     scene.add(sunLight);
-    const rimLight = new THREE.DirectionalLight(0x66b8ff, 0.85);
+    const rimLight = new THREE.DirectionalLight(0x7ab8ee, 0.8);
     rimLight.position.set(16, 12, -10);
     scene.add(rimLight);
 
@@ -177,7 +177,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
       starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
     }
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xcbe2ff, size: 0.26, transparent: true, opacity: 0.88 });
+    const starMat = new THREE.PointsMaterial({ color: 0xe6dfd5, size: 0.24, transparent: true, opacity: 0.78 });
     scene.add(new THREE.Points(starGeo, starMat));
 
     const interactables: THREE.Object3D[] = [];
@@ -193,12 +193,12 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     sunGroup.add(sunMesh);
     interactables.push(sunMesh);
 
-    const sunGlowTex = createGlowTexture('rgba(255, 224, 150, 0.85)', 'rgba(255, 130, 42, 0.28)');
+    const sunGlowTex = createGlowTexture('rgba(248, 206, 146, 0.75)', 'rgba(240, 140, 56, 0.22)');
     const sunGlowMat = new THREE.SpriteMaterial({
       map: sunGlowTex,
-      color: 0xff9a3c,
+      color: 0xf08c38,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.58,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -210,9 +210,9 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     const flareGroup = new THREE.Group();
     sunGroup.add(flareGroup);
     const flareMat = new THREE.MeshBasicMaterial({
-      color: 0xffb347,
+      color: 0xf08c38,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.56,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -250,7 +250,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
         );
         const marker = new THREE.Mesh(
           new THREE.SphereGeometry(snap.mode === 'STORM' ? 0.34 : 0.24, 16, 16),
-          new THREE.MeshBasicMaterial({ color: snap.mode === 'STORM' ? 0xff4070 : 0xfff3b0 })
+          new THREE.MeshBasicMaterial({ color: snap.mode === 'STORM' ? 0xee6644 : 0xf6c58b })
         );
         marker.position.copy(pos);
         marker.userData = { kind: 'sunspot', spot: sp };
@@ -277,10 +277,10 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     const particleTex = createGlowTexture('rgba(255,255,255,1)', 'rgba(180,235,255,0.45)');
     const windMat = new THREE.PointsMaterial({
       map: particleTex,
-      color: 0x4de6ff,
-      size: 0.28,
+      color: 0x7ab8ee,
+      size: 0.25,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.78,
       alphaTest: 0.01,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -327,11 +327,11 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(2.38, 48, 48), atmoMat);
     earthGroup.add(atmoMesh);
 
-    // Jeju Observatory Pin (33.49°N, 126.53°E)
+    // Jeju Observatory Pin (33.49°N, 126.53°E) in solar orange
     const jejuPos = latLonToVec3(33.49, 126.53, 2.25);
     const jejuPin = new THREE.Mesh(
       new THREE.SphereGeometry(0.14, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0x38f2c2 })
+      new THREE.MeshBasicMaterial({ color: 0xf08c38 })
     );
     jejuPin.position.copy(jejuPos);
     jejuPin.userData = { kind: 'jeju' };
@@ -339,8 +339,8 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     interactables.push(jejuPin);
 
     const jejuHalo = new THREE.Mesh(
-      new THREE.RingGeometry(0.19, 0.33, 24),
-      new THREE.MeshBasicMaterial({ color: 0x38f2c2, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+      new THREE.RingGeometry(0.19, 0.31, 4),
+      new THREE.MeshBasicMaterial({ color: 0xf08c38, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
     );
     jejuHalo.position.copy(jejuPos.clone().multiplyScalar(1.015));
     jejuHalo.lookAt(jejuPos.clone().multiplyScalar(2));
@@ -386,9 +386,9 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
 
     // Hoverable Bow Shock Shield Dome
     const shieldMat = new THREE.MeshBasicMaterial({
-      color: 0x38d8ff,
+      color: 0x7ab8ee,
       transparent: true,
-      opacity: 0.06,
+      opacity: 0.05,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -405,7 +405,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
 
     // 2 Orbiting Satellites
     const satMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
-    const panelMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const panelMat = new THREE.MeshBasicMaterial({ color: 0x7ab8ee });
     const makeSatellite = (name: string) => {
       const g = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.14), satMat);
@@ -490,21 +490,21 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
       fieldLineMat.uniforms.uKp.value = kpNorm;
       fieldGroup.scale.set(1 - kpNorm * 0.26, 1 - kpNorm * 0.14, 1 - kpNorm * 0.14);
 
-      bloomPass.strength = 0.68 + stormMix * 0.36;
+      bloomPass.strength = 0.42 + stormMix * 0.24;
 
-      sunGlowMat.color.setHex(isStorm ? 0xff2f5b : 0xff9a3c);
-      sunGlowMat.opacity = (isStorm ? 0.86 : 0.68) + Math.sin(elapsed * 2.2) * 0.06;
-      const gScale = (isStorm ? 16.5 : 14.5) + Math.sin(elapsed * 1.8) * 0.4;
+      sunGlowMat.color.setHex(isStorm ? 0xee6644 : 0xf08c38);
+      sunGlowMat.opacity = (isStorm ? 0.72 : 0.56) + Math.sin(elapsed * 2.2) * 0.05;
+      const gScale = (isStorm ? 15.8 : 14.0) + Math.sin(elapsed * 1.8) * 0.35;
       sunGlow.scale.set(gScale, gScale, 1);
-      flareMat.color.setHex(isStorm ? 0xff4d6d : 0xffb347);
-      flareGroup.rotation.x += dt * (isStorm ? 0.18 : 0.05);
-      sunLight.color.setHex(isStorm ? 0xff7b88 : 0xffd28a);
+      flareMat.color.setHex(isStorm ? 0xee6644 : 0xf08c38);
+      flareGroup.rotation.x += dt * (isStorm ? 0.16 : 0.05);
+      sunLight.color.setHex(isStorm ? 0xf29072 : 0xf6c58b);
 
-      windMat.color.setHex(isStorm ? 0xff5470 : speedNorm > 0.45 ? 0xffc857 : 0x4de6ff);
-      windMat.size = isStorm ? 0.36 : 0.28;
+      windMat.color.setHex(isStorm ? 0xee6644 : speedNorm > 0.45 ? 0xf0b05c : 0x7ab8ee);
+      windMat.size = isStorm ? 0.32 : 0.25;
 
-      shieldMat.color.setHex(isStorm ? 0xff3d6e : 0x38d8ff);
-      shieldMat.opacity = isStorm ? 0.14 : 0.055;
+      shieldMat.color.setHex(isStorm ? 0xee6644 : 0x7ab8ee);
+      shieldMat.opacity = isStorm ? 0.12 : 0.05;
 
       // Rotations
       earthSpinner.rotation.y += dt * 0.055;
@@ -565,7 +565,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
             info = {
               title: t.sun,
               body: t.sunDesc,
-              metric: `${spotLabel} · ${snap.solarWind.bulkSpeed.toFixed(0)} km/s`,
+              metric: `${spotLabel} / ${snap.solarWind.bulkSpeed.toFixed(0)} km/s`,
               x: pointerPx.x,
               y: pointerPx.y,
             };
@@ -581,7 +581,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
             info = {
               title: t.earth,
               body: t.earthDesc,
-              metric: `Kp ${snap.geomagnetic.kpCurrent.toFixed(1)} · Kk ${snap.geomagnetic.kkCurrent.toFixed(1)}`,
+              metric: `Kp ${snap.geomagnetic.kpCurrent.toFixed(1)} / Kk ${snap.geomagnetic.kkCurrent.toFixed(1)}`,
               x: pointerPx.x,
               y: pointerPx.y,
             };
@@ -603,7 +603,7 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
             };
           } else if (kind === 'satellite') {
             info = {
-              title: `${t.satellite} · ${obj.userData.name}`,
+              title: `${t.satellite} / ${obj.userData.name}`,
               body: t.satelliteDesc,
               metric: snap.sectorImpacts.satellite ?? 'LOW',
               x: pointerPx.x,

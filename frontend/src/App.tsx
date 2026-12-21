@@ -33,6 +33,9 @@ export function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Skip to content
+      </a>
       <TopNav
         variant={variant}
         onChangeVariant={handleVariantChange}
@@ -47,11 +50,11 @@ export function App() {
       />
 
       {loading || !snapshot ? (
-        <div className="loading-screen">
-          <div className="loader-ring" />
-          <h2>{t.loadingTitle}</h2>
+        <main id="main-content" className="loading-screen">
+          <div className="loader-bar" aria-hidden="true" />
+          <h1>{t.loadingTitle}</h1>
           <p>{error ? `${t.loadingSub} (${error})` : t.loadingSub}</p>
-        </div>
+        </main>
       ) : variant === 'v1' ? (
         <VariantJourney snapshot={snapshot} lang={lang} onChangeMode={setMode} />
       ) : (

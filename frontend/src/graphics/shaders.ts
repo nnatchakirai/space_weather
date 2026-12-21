@@ -99,13 +99,13 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
 
         float fresnel = pow(1.0 - max(dot(vNormal, vViewDir), 0.0), 2.4);
 
-        vec3 calmDeep = vec3(0.58, 0.10, 0.02);
-        vec3 calmMid = vec3(1.0, 0.46, 0.08);
-        vec3 calmHot = vec3(1.0, 0.92, 0.58);
+        vec3 calmDeep = vec3(0.46, 0.14, 0.04);
+        vec3 calmMid = vec3(0.94, 0.54, 0.22);
+        vec3 calmHot = vec3(0.98, 0.88, 0.68);
 
-        vec3 stormDeep = vec3(0.45, 0.02, 0.12);
-        vec3 stormMid = vec3(1.0, 0.20, 0.28);
-        vec3 stormHot = vec3(1.0, 0.86, 0.72);
+        vec3 stormDeep = vec3(0.40, 0.07, 0.05);
+        vec3 stormMid = vec3(0.93, 0.36, 0.24);
+        vec3 stormHot = vec3(0.98, 0.82, 0.68);
 
         vec3 deep = mix(calmDeep, stormDeep, uStormMix);
         vec3 mid = mix(calmMid, stormMid, uStormMix);
@@ -114,10 +114,10 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         vec3 color = mix(deep, mid, smoothstep(0.15, 0.62, heat));
         color = mix(color, hot, smoothstep(0.58, 0.95, heat));
 
-        // Intense coronal limb brightening for UnrealBloomPass
-        color += mix(vec3(1.0, 0.55, 0.18), vec3(1.0, 0.22, 0.42), uStormMix) * fresnel * (0.95 + uStormMix * 0.65);
+        // Restrained coronal limb brightening
+        color += mix(vec3(0.94, 0.55, 0.22), vec3(0.93, 0.38, 0.26), uStormMix) * fresnel * (0.78 + uStormMix * 0.45);
 
-        gl_FragColor = vec4(color * (1.12 + uStormMix * 0.28), 1.0);
+        gl_FragColor = vec4(color * (1.02 + uStormMix * 0.2), 1.0);
       }
     `,
   });
@@ -144,10 +144,10 @@ export function createAtmosphereMaterial(): THREE.ShaderMaterial {
       varying vec3 vViewDir;
       void main() {
         float rim = pow(1.0 - max(dot(vNormal, vViewDir), 0.0), 3.1);
-        vec3 calmColor = vec3(0.22, 0.78, 1.0);
-        vec3 stormColor = vec3(1.0, 0.28, 0.54);
+        vec3 calmColor = vec3(0.48, 0.72, 0.93);
+        vec3 stormColor = vec3(0.93, 0.40, 0.27);
         vec3 col = mix(calmColor, stormColor, uStormMix);
-        gl_FragColor = vec4(col * 1.45, rim * (0.72 + uStormMix * 0.28));
+        gl_FragColor = vec4(col * 1.18, rim * (0.58 + uStormMix * 0.26));
       }
     `,
     transparent: true,
@@ -191,17 +191,17 @@ export function createAuroraCurtainMaterial(): THREE.ShaderMaterial {
         float fine = smoothstep(0.25, 0.95, snoise(samplePos * 6.0 + vec3(0.0, 0.0, -uTime * 0.6)) * 0.5 + 0.5);
         float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
 
-        vec3 calmLow = vec3(0.18, 0.98, 0.72);
-        vec3 calmHigh = vec3(0.24, 0.68, 1.0);
-        vec3 stormLow = vec3(1.0, 0.22, 0.56);
-        vec3 stormHigh = vec3(0.68, 0.28, 1.0);
+        vec3 calmLow = vec3(0.48, 0.72, 0.93);
+        vec3 calmHigh = vec3(0.76, 0.86, 0.95);
+        vec3 stormLow = vec3(0.93, 0.40, 0.27);
+        vec3 stormHigh = vec3(0.94, 0.66, 0.34);
 
         vec3 colLow = mix(calmLow, stormLow, uStormMix);
         vec3 colHigh = mix(calmHigh, stormHigh, uStormMix);
         vec3 col = mix(colLow, colHigh, vUv.y);
 
-        float alpha = vFade * (0.28 + 0.72 * streaks) * (0.6 + 0.4 * fine) * (0.38 + uKp * 0.62);
-        gl_FragColor = vec4(col * (1.25 + uKp * 0.85), clamp(alpha, 0.0, 0.92));
+        float alpha = vFade * (0.26 + 0.74 * streaks) * (0.58 + 0.42 * fine) * (0.34 + uKp * 0.56);
+        gl_FragColor = vec4(col * (1.05 + uKp * 0.65), clamp(alpha, 0.0, 0.84));
       }
     `,
     transparent: true,
@@ -234,11 +234,11 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       void main() {
         float speed = 0.28 + uKp * 0.55;
         float pulse = pow(0.5 + 0.5 * sin((vProgress * 3.0 - uTime * speed) * 6.283185), 6.0);
-        vec3 baseCol = mix(vec3(0.18, 0.74, 1.0), vec3(1.0, 0.28, 0.52), uStormMix);
-        vec3 hotCol = mix(vec3(0.75, 1.0, 0.96), vec3(1.0, 0.82, 0.88), uStormMix);
+        vec3 baseCol = mix(vec3(0.48, 0.72, 0.93), vec3(0.93, 0.40, 0.27), uStormMix);
+        vec3 hotCol = mix(vec3(0.90, 0.93, 0.96), vec3(0.98, 0.84, 0.72), uStormMix);
         vec3 col = mix(baseCol, hotCol, pulse);
-        float alpha = (0.24 + uStormMix * 0.2) + pulse * (0.55 + uKp * 0.25);
-        gl_FragColor = vec4(col * (1.0 + pulse * 0.65), alpha);
+        float alpha = (0.22 + uStormMix * 0.18) + pulse * (0.5 + uKp * 0.22);
+        gl_FragColor = vec4(col * (0.95 + pulse * 0.45), alpha);
       }
     `,
     transparent: true,

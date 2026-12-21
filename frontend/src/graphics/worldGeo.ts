@@ -81,37 +81,37 @@ export function createHighResEarthTextures(): EarthTextureBundle {
   const aCtx = albedoCanvas.getContext('2d')!;
   const aPath = geoPath(projection, aCtx);
 
-  // Deep ocean bathymetry gradient
+  // Deep slate-navy ocean bathymetry gradient (Rim palette)
   const oceanGrad = aCtx.createLinearGradient(0, 0, 0, height);
-  oceanGrad.addColorStop(0, '#0c274d');
-  oceanGrad.addColorStop(0.22, '#0a3366');
-  oceanGrad.addColorStop(0.5, '#082c5c');
-  oceanGrad.addColorStop(0.78, '#0a3366');
-  oceanGrad.addColorStop(1, '#0d2648');
+  oceanGrad.addColorStop(0, '#0c1622');
+  oceanGrad.addColorStop(0.22, '#0e1c2b');
+  oceanGrad.addColorStop(0.5, '#0b1826');
+  oceanGrad.addColorStop(0.78, '#0e1c2b');
+  oceanGrad.addColorStop(1, '#0b141e');
   aCtx.fillStyle = oceanGrad;
   aCtx.fillRect(0, 0, width, height);
 
   // Subtle ocean graticule
   aCtx.beginPath();
   aPath(graticule);
-  aCtx.strokeStyle = 'rgba(110, 195, 255, 0.11)';
+  aCtx.strokeStyle = 'rgba(122, 184, 238, 0.11)';
   aCtx.lineWidth = 1;
   aCtx.stroke();
 
-  // Real continents clipped with simplex-noise elevation shading
+  // Real continents clipped with simplex-noise elevation shading (muted slate)
   aCtx.save();
   aCtx.beginPath();
   aPath(land);
   aCtx.clip();
 
   const landGrad = aCtx.createLinearGradient(0, 0, 0, height);
-  landGrad.addColorStop(0, '#c8dff0'); // Arctic
-  landGrad.addColorStop(0.14, '#24525a');
-  landGrad.addColorStop(0.32, '#1f6458');
-  landGrad.addColorStop(0.5, '#2b6f52');
-  landGrad.addColorStop(0.68, '#265c4f');
-  landGrad.addColorStop(0.86, '#395f6b');
-  landGrad.addColorStop(1, '#dbe9f5'); // Antarctic
+  landGrad.addColorStop(0, '#b5c2cc'); // Arctic
+  landGrad.addColorStop(0.14, '#2c3842');
+  landGrad.addColorStop(0.32, '#2d3b42');
+  landGrad.addColorStop(0.5, '#33403c');
+  landGrad.addColorStop(0.68, '#2d3a3c');
+  landGrad.addColorStop(0.86, '#363f48');
+  landGrad.addColorStop(1, '#c8d1d8'); // Antarctic
   aCtx.fillStyle = landGrad;
   aCtx.fillRect(0, 0, width, height);
 
@@ -124,28 +124,28 @@ export function createHighResEarthTextures(): EarthTextureBundle {
       const n = fbm2D(noiseTerrain, (x / width) * 10, (y / height) * 5, 3);
       if (n > 0.18) {
         aCtx.fillStyle = latNorm > 0.25 && latNorm < 0.42
-          ? `rgba(148, 134, 88, ${(n * 0.28).toFixed(3)})` // arid belts
-          : `rgba(88, 168, 128, ${(n * 0.24).toFixed(3)})`;
+          ? `rgba(148, 128, 96, ${(n * 0.22).toFixed(3)})` // arid belts
+          : `rgba(104, 126, 134, ${(n * 0.18).toFixed(3)})`;
         aCtx.fillRect(x, y, step, step);
       } else if (n < -0.15) {
-        aCtx.fillStyle = `rgba(10, 32, 34, ${(-n * 0.3).toFixed(3)})`;
+        aCtx.fillStyle = `rgba(14, 18, 22, ${(-n * 0.3).toFixed(3)})`;
         aCtx.fillRect(x, y, step, step);
       }
     }
   }
   aCtx.restore();
 
-  // Crisp country borders & glowing coastlines
+  // Crisp country borders & sky-blue coastlines
   aCtx.beginPath();
   aPath(countries);
-  aCtx.strokeStyle = 'rgba(130, 215, 255, 0.22)';
+  aCtx.strokeStyle = 'rgba(122, 184, 238, 0.20)';
   aCtx.lineWidth = 0.85;
   aCtx.stroke();
 
   aCtx.beginPath();
   aPath(land);
-  aCtx.strokeStyle = 'rgba(72, 224, 255, 0.48)';
-  aCtx.lineWidth = 1.6;
+  aCtx.strokeStyle = 'rgba(122, 184, 238, 0.48)';
+  aCtx.lineWidth = 1.4;
   aCtx.stroke();
 
   // Major East Asian & global night-light clusters (subtle golden emissive look)
@@ -166,13 +166,13 @@ export function createHighResEarthTextures(): EarthTextureBundle {
     const isJeju = Math.abs(lon - 126.53) < 0.5 && Math.abs(lat - 33.49) < 0.5;
     const g = aCtx.createRadialGradient(pt[0], pt[1], 1, pt[0], pt[1], r * (isJeju ? 2.6 : 2.1));
     if (isJeju) {
-      g.addColorStop(0, 'rgba(56, 242, 194, 1)');
-      g.addColorStop(0.5, 'rgba(56, 242, 194, 0.45)');
-      g.addColorStop(1, 'rgba(56, 242, 194, 0)');
+      g.addColorStop(0, 'rgba(240, 140, 56, 1)');
+      g.addColorStop(0.5, 'rgba(240, 140, 56, 0.45)');
+      g.addColorStop(1, 'rgba(240, 140, 56, 0)');
     } else {
-      g.addColorStop(0, 'rgba(255, 224, 140, 0.85)');
-      g.addColorStop(0.45, 'rgba(255, 178, 82, 0.25)');
-      g.addColorStop(1, 'rgba(255, 178, 82, 0)');
+      g.addColorStop(0, 'rgba(235, 200, 130, 0.72)');
+      g.addColorStop(0.45, 'rgba(218, 154, 76, 0.20)');
+      g.addColorStop(1, 'rgba(218, 154, 76, 0)');
     }
     aCtx.fillStyle = g;
     aCtx.beginPath();

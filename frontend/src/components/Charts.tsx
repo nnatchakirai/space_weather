@@ -1,4 +1,4 @@
-import { area, curveCatmullRom, line } from 'd3-shape';
+import { area, curveLinear, line } from 'd3-shape';
 
 interface DualBarSeriesProps {
   items: { label: string; a: number; b: number }[];
@@ -12,29 +12,45 @@ interface DualBarSeriesProps {
 export function DualBarChart({
   items,
   maxVal = 9,
-  colorA = '#38f2c2',
-  colorB = '#60a5fa',
+  colorA = 'var(--color-accent)',
+  colorB = 'var(--color-accent-2)',
   labelA = 'Kp',
   labelB = 'Kk',
 }: DualBarSeriesProps) {
   if (!items.length) return null;
   return (
-    <div className="dual-bar">
+    <div className="dual-bar" role="img" aria-label={`${labelA} and ${labelB} 24h bar chart`}>
       <div className="dual-bar__legend">
-        <span><i style={{ background: colorA }} />{labelA}</span>
-        <span><i style={{ background: colorB }} />{labelB}</span>
+        <span>
+          <i style={{ background: colorA }} aria-hidden="true" />
+          {labelA}
+        </span>
+        <span>
+          <i style={{ background: colorB }} aria-hidden="true" />
+          {labelB}
+        </span>
       </div>
       <div className="dual-bar__grid">
         {items.map((item, idx) => {
-          const ha = Math.max(4, Math.min(100, (item.a / maxVal) * 100));
-          const hb = Math.max(4, Math.min(100, (item.b / maxVal) * 100));
+          const sa = Math.max(0.04, Math.min(1, item.a / maxVal));
+          const sb = Math.max(0.04, Math.min(1, item.b / maxVal));
           return (
-            <div key={idx} className="dual-bar__col" title={`${item.label} | ${labelA}: ${item.a}, ${labelB}: ${item.b}`}>
+            <div
+              key={idx}
+              className="dual-bar__col"
+              title={`${item.label} ${labelA}: ${item.a} ${labelB}: ${item.b}`}
+            >
               <div className="dual-bar__bars">
-                <div className="bar" style={{ height: `${ha}%`, background: colorA }} />
-                <div className="bar" style={{ height: `${hb}%`, background: colorB }} />
+                <span
+                  className="bar"
+                  style={{ transform: `scaleY(${sa})`, background: colorA }}
+                />
+                <span
+                  className="bar"
+                  style={{ transform: `scaleY(${sb})`, background: colorB }}
+                />
               </div>
-              <span className="dual-bar__label">{item.label}</span>
+              <span className="dual-bar__label measure">{item.label}</span>
             </div>
           );
         })}
@@ -50,12 +66,17 @@ interface SparklineProps {
   unit?: string;
 }
 
-export function Sparkline({ values, color = '#38f2c2', height = 64, unit = '' }: SparklineProps) {
+export function Sparkline({
+  values,
+  color = 'var(--color-accent-2)',
+  height = 68,
+  unit = '',
+}: SparklineProps) {
   if (values.length < 2) return null;
   const w = 320;
   const h = height;
-  const padX = 4;
-  const padY = 9;
+  const padX = 2;
+  const padY = 8;
   const min = Math.min(...values);
   const max = Math.max(...values);
   const span = Math.max(1e-3, max - min);
@@ -68,34 +89,36 @@ export function Sparkline({ values, color = '#38f2c2', height = 64, unit = '' }:
   const lineGen = line<{ x: number; y: number }>()
     .x((d) => d.x)
     .y((d) => d.y)
-    .curve(curveCatmullRom.alpha(0.5));
+    .curve(curveLinear);
 
   const areaGen = area<{ x: number; y: number }>()
     .x((d) => d.x)
     .y0(h)
     .y1((d) => d.y)
-    .curve(curveCatmullRom.alpha(0.5));
+    .curve(curveLinear);
 
   const linePath = lineGen(points) ?? '';
   const areaPath = areaGen(points) ?? '';
   const lastPt = points[points.length - 1];
-  const gradId = `d3sg-${color.replace('#', '')}-${height}`;
+  const midY = Math.round(h / 2);
 
   return (
     <div className="sparkline-wrap">
-      <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="sparkline-svg">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.48" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        <path d={areaPath} fill={`url(#${gradId})`} />
-        <path d={linePath} fill="none" stroke={color} strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={lastPt.x} cy={lastPt.y} r="4" fill={color} opacity="0.32" />
-        <circle cx={lastPt.x} cy={lastPt.y} r="2.2" fill="#ffffff" />
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        preserveAspectRatio="none"
+        className="sparkline-svg"
+        role="img"
+        aria-label={`Time series trend from ${min.toFixed(1)}${unit} to ${max.toFixed(1)}${unit}`}
+      >
+        <line x1="0" y1={padY} x2={w} y2={padY} stroke="var(--color-rule-2)" strokeWidth="1" />
+        <line x1="0" y1={midY} x2={w} y2={midY} stroke="var(--color-rule-2)" strokeWidth="1" strokeDasharray="3 3" />
+        <line x1="0" y1={h - 1} x2={w} y2={h - 1} stroke="var(--color-rule)" strokeWidth="1" />
+        <path d={areaPath} fill={color} fillOpacity="0.12" />
+        <path d={linePath} fill="none" stroke={color} strokeWidth="1.8" strokeLinejoin="miter" />
+        <rect x={lastPt.x - 3} y={lastPt.y - 3} width="6" height="6" fill={color} />
       </svg>
-      <div className="sparkline-meta">
+      <div className="sparkline-meta measure">
         <span>min {min.toFixed(1)}{unit}</span>
         <span>max {max.toFixed(1)}{unit}</span>
       </div>
