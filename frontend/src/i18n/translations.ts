@@ -58,8 +58,8 @@ export function getHeroNarrative(snapshot: SpaceWeatherSnapshot, lang: Lang): st
 export const translations = {
   ko: {
     brandSub: 'KASA 우주환경 관제',
-    navV1: '1안 여정',
-    navV2: '2안 3D 관제실',
+    navGuide: '여정',
+    navExplore: '직접 탐색',
     modeLive: 'LIVE 실황',
     modeStorm: 'G4 폭풍 시뮬레이션',
     refresh: '갱신',
@@ -184,8 +184,8 @@ export const translations = {
   },
   ja: {
     brandSub: 'KASA 宇宙天気管制',
-    navV1: '案1 体験',
-    navV2: '案2 3D 管制室',
+    navGuide: '旅程',
+    navExplore: '自由探索',
     modeLive: 'LIVE 実況',
     modeStorm: 'G4 嵐シミュレーション',
     refresh: '更新',

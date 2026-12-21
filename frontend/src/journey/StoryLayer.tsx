@@ -21,6 +21,8 @@ interface StoryLayerProps {
   onChapterChange: (id: ChapterId) => void;
   onJejuChange: (inView: boolean) => void;
   onProgress: (p: number) => void;
+  /** Stop smooth scrolling while the visitor explores the scene. */
+  paused?: boolean;
 }
 
 /** The scroll story: Lenis smooth scroll, the five chapter sections and the chapter rail. */
@@ -32,6 +34,7 @@ export function StoryLayer({
   onChapterChange,
   onJejuChange,
   onProgress,
+  paused = false,
 }: StoryLayerProps) {
   const t = translations[lang];
   const rootRef = useRef<HTMLElement | null>(null);
@@ -123,11 +126,16 @@ export function StoryLayer({
     };
   }, []);
 
+  useEffect(() => {
+    if (paused) lenisRef.current?.stop();
+    else lenisRef.current?.start();
+  }, [paused]);
+
   const chapterProps = { snapshot, lang, onChangeMode, jumpTo: (id: string) => jumpTo(id) };
 
   return (
     <>
-      <aside className="chapter-rail" aria-label="Section Navigation">
+      <aside className="chapter-rail" aria-label={lang === 'ja' ? '章の移動' : '챕터 이동'} inert={paused}>
         {t.v1.chapters.map((ch) => (
           <button
             key={ch.id}
@@ -142,7 +150,7 @@ export function StoryLayer({
         ))}
       </aside>
 
-      <main id="main-content" ref={rootRef} className="journey-sections">
+      <main id="main-content" ref={rootRef} className="journey-sections" inert={paused}>
         <HeroChapter {...chapterProps} />
         <SunChapter {...chapterProps} />
         <WindChapter {...chapterProps} />

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Sun } from 'lucide-react';
 import { SimBanner } from '../components/SimBanner';
 import { TelemetryBar } from '../components/TelemetryBar';
 import type { Lang, SpaceWeatherSnapshot, ViewMode } from '../types/spaceWeather';
-import { JourneyCanvas, type HoveredSpot } from '../variants/JourneyCanvas';
-import { ObservatoryScene, type TooltipInfo } from '../variants/ObservatoryScene';
+import { JourneyCanvas, type HoveredSpot } from '../scene/JourneyCanvas';
+import { type CameraPreset, ObservatoryScene, type TooltipInfo } from '../scene/ObservatoryScene';
+import { ChapterNav } from '../explore/ChapterNav';
+import { Inspector } from '../explore/Inspector';
 import { formatSpotText } from './formatSpotText';
 import { StoryLayer } from './StoryLayer';
 import { useChapterSync } from './useChapterSync';
@@ -13,6 +15,9 @@ interface UnifiedJourneyProps {
   snapshot: SpaceWeatherSnapshot;
   lang: Lang;
   onChangeMode: (m: ViewMode) => void;
+  /** Free 3D exploration: the story steps aside, the camera is the visitor's. */
+  exploring: boolean;
+  onExitExplore: () => void;
 }
 
 /**
@@ -32,24 +37,42 @@ function canUse3D(): boolean {
 }
 
 /** One stage, one story: the 3D scene stays mounted while the scroll chapters move its camera. */
-export function UnifiedJourney({ snapshot, lang, onChangeMode }: UnifiedJourneyProps) {
-  const { chapter, setChapter, setAtJeju, preset } = useChapterSync();
+export function UnifiedJourney({ snapshot, lang, onChangeMode, exploring, onExitExplore }: UnifiedJourneyProps) {
+  const { chapter, setChapter, setAtJeju, preset } = useChapterSync(exploring);
+  const [explorePreset, setExplorePreset] = useState<CameraPreset>(preset);
   const [use3D, setUse3D] = useState(canUse3D);
   const [progress, setProgress] = useState(0);
   const [tooltip, setTooltip] = useState<TooltipInfo | null>(null);
   const [hoveredSpot, setHoveredSpot] = useState<HoveredSpot | null>(null);
   const isStorm = snapshot.mode === 'STORM';
 
+  // exploring starts where the story was, and the page stops scrolling underneath it
+  useEffect(() => {
+    if (!exploring) return;
+    setExplorePreset(preset);
+    const root = document.documentElement;
+    root.classList.add('is-exploring');
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onExitExplore();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      root.classList.remove('is-exploring');
+      window.removeEventListener('keydown', onKey);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exploring]);
+
   return (
-    <div className={`journey-root unified-root ${isStorm ? 'is-storm' : ''}`}>
+    <div className={`journey-root unified-root ${isStorm ? 'is-storm' : ''} ${exploring ? 'is-exploring' : ''}`}>
       <div className="story-stage" aria-hidden="true">
         {use3D ? (
           <ObservatoryScene
             snapshot={snapshot}
-            preset={preset}
+            preset={exploring ? explorePreset : preset}
             lang={lang}
             onTooltip={setTooltip}
-            interactive={false}
+            interactive={exploring}
             onUnavailable={() => setUse3D(false)}
           />
         ) : (
@@ -67,10 +90,18 @@ export function UnifiedJourney({ snapshot, lang, onChangeMode }: UnifiedJourneyP
         onChapterChange={setChapter}
         onJejuChange={setAtJeju}
         onProgress={setProgress}
+        paused={exploring}
       />
 
+      {exploring && (
+        <div className="explore-ui">
+          {use3D && <ChapterNav lang={lang} preset={explorePreset} onSelect={setExplorePreset} />}
+          <Inspector snapshot={snapshot} lang={lang} />
+        </div>
+      )}
+
       {/* the hero already shows the headline numbers, so the bar joins from the first chapter on */}
-      <div className={`story-telemetry ${chapter === 'hero' ? 'is-hidden' : ''}`}>
+      <div className={`story-telemetry ${chapter === 'hero' && !exploring ? 'is-hidden' : ''}`}>
         <TelemetryBar snapshot={snapshot} lang={lang} />
       </div>
 

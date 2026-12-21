@@ -3,30 +3,45 @@ import { TopNav } from './components/TopNav';
 import { useSpaceWeather } from './hooks/useSpaceWeather';
 import { translations } from './i18n/translations';
 import { UnifiedJourney } from './journey/UnifiedJourney';
-import type { Lang, VariantId } from './types/spaceWeather';
-import { VariantObservatory } from './variants/VariantObservatory';
+import type { Lang, ViewKind } from './types/spaceWeather';
 
-function getInitialVariant(): VariantId {
+/**
+ * One page, two ways to look at it. /explore opens the free 3D view; everything else is the journey.
+ * The old comparison URLs still work: /v1 lands on the journey, /v2 on exploration.
+ */
+function readViewFromUrl(): ViewKind {
   const path = window.location.pathname;
-  if (path.startsWith('/v2')) return 'v2';
-  return 'v1';
+  if (path.startsWith('/v1')) {
+    window.history.replaceState(null, '', `/${window.location.hash}`);
+    return 'guide';
+  }
+  if (path.startsWith('/v2')) {
+    window.history.replaceState(null, '', '/explore');
+    return 'explore';
+  }
+  return path.startsWith('/explore') ? 'explore' : 'guide';
 }
 
 export function App() {
-  const [variant, setVariant] = useState<VariantId>(getInitialVariant);
+  const [view, setView] = useState<ViewKind>(readViewFromUrl);
   const [lang, setLang] = useState<Lang>('ko');
   const { mode, setMode, snapshot, loading, refreshing, sseConnected, error, refresh } = useSpaceWeather();
 
   useEffect(() => {
-    const onPop = () => setVariant(getInitialVariant());
+    const onPop = () => setView(readViewFromUrl());
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
 
-  const handleVariantChange = (next: VariantId) => {
-    setVariant(next);
-    window.history.pushState({}, '', next === 'v2' ? '/v2' : '/v1');
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const handleViewChange = (next: ViewKind) => {
+    if (next === view) return;
+    setView(next);
+    const url = next === 'explore' ? '/explore' : `/${window.location.hash}`;
+    window.history.pushState(null, '', url);
   };
 
   const t = translations[lang];
@@ -34,11 +49,11 @@ export function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
-        Skip to content
+        {lang === 'ja' ? '本文へ移動' : '본문으로 건너뛰기'}
       </a>
       <TopNav
-        variant={variant}
-        onChangeVariant={handleVariantChange}
+        view={view}
+        onChangeView={handleViewChange}
         mode={mode}
         onChangeMode={setMode}
         lang={lang}
@@ -55,10 +70,14 @@ export function App() {
           <h1>{t.loadingTitle}</h1>
           <p>{error ? `${t.loadingSub} (${error})` : t.loadingSub}</p>
         </main>
-      ) : variant === 'v1' ? (
-        <UnifiedJourney snapshot={snapshot} lang={lang} onChangeMode={setMode} />
       ) : (
-        <VariantObservatory snapshot={snapshot} lang={lang} />
+        <UnifiedJourney
+          snapshot={snapshot}
+          lang={lang}
+          onChangeMode={setMode}
+          exploring={view === 'explore'}
+          onExitExplore={() => handleViewChange('guide')}
+        />
       )}
     </div>
   );

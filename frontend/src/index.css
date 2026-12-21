@@ -414,3 +414,17 @@ a:hover { text-decoration-color: var(--color-accent); }
 @media (max-width: 780px) {
   .story-telemetry .telemetry-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Explore mode: the story steps aside, dock and inspector frame the scene ── */
+html.is-exploring { overflow: hidden; }
+.unified-root.is-exploring .journey-sections,
+.unified-root.is-exploring .chapter-rail { opacity: 0; pointer-events: none; }
+.unified-root .journey-sections,
+.unified-root .chapter-rail { transition: opacity var(--dur-short) var(--ease-out); }
+.explore-ui { position: fixed; inset: var(--nav-height) 0 auto 0; bottom: 5.25rem; z-index: var(--z-sticky); display: flex; justify-content: space-between; pointer-events: none; }
+.explore-ui > * { pointer-events: auto; max-height: 100%; }
+.explore-ui .cam-dock { width: 14rem; align-self: flex-start; }
+.explore-ui .inspector { margin-left: auto; }
+@media (max-width: 780px) {
+  .explore-ui .cam-dock { display: none; }
+}

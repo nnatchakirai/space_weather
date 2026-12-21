@@ -1,4 +1,4 @@
-import type { CameraPreset } from '../variants/ObservatoryScene';
+import type { CameraPreset } from '../scene/ObservatoryScene';
 
 /** The journey runs in this order; ids match the section ids and the URL hash. */
 export const CHAPTER_IDS = ['hero', 'sun', 'wind', 'earth', 'impact'] as const;

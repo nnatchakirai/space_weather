@@ -1,10 +1,10 @@
 import { Globe, RefreshCw, Zap } from 'lucide-react';
 import { LEVEL_COLORS, translations } from '../i18n/translations';
-import type { Lang, OverallLevel, VariantId, ViewMode } from '../types/spaceWeather';
+import type { Lang, OverallLevel, ViewKind, ViewMode } from '../types/spaceWeather';
 
 interface TopNavProps {
-  variant: VariantId;
-  onChangeVariant: (v: VariantId) => void;
+  view: ViewKind;
+  onChangeView: (v: ViewKind) => void;
   mode: ViewMode;
   onChangeMode: (m: ViewMode) => void;
   lang: Lang;
@@ -16,8 +16,8 @@ interface TopNavProps {
 }
 
 export function TopNav({
-  variant,
-  onChangeVariant,
+  view,
+  onChangeView,
   mode,
   onChangeMode,
   lang,
@@ -48,22 +48,22 @@ export function TopNav({
         </span>
       </div>
 
-      <nav className="top-nav__tabs" aria-label="View Switcher">
+      <nav className="top-nav__tabs" aria-label={lang === 'ja' ? '表示切替' : '보기 전환'}>
         <button
           type="button"
-          className={`tab-btn ${variant === 'v1' ? 'is-active' : ''}`}
-          aria-current={variant === 'v1' ? 'page' : undefined}
-          onClick={() => onChangeVariant('v1')}
+          className={`tab-btn ${view === 'guide' ? 'is-active' : ''}`}
+          aria-pressed={view === 'guide'}
+          onClick={() => onChangeView('guide')}
         >
-          {t.navV1}
+          {t.navGuide}
         </button>
         <button
           type="button"
-          className={`tab-btn ${variant === 'v2' ? 'is-active' : ''}`}
-          aria-current={variant === 'v2' ? 'page' : undefined}
-          onClick={() => onChangeVariant('v2')}
+          className={`tab-btn ${view === 'explore' ? 'is-active' : ''}`}
+          aria-pressed={view === 'explore'}
+          onClick={() => onChangeView('explore')}
         >
-          {t.navV2}
+          {t.navExplore}
         </button>
       </nav>
 
