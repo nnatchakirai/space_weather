@@ -166,7 +166,7 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
 
         vec3 stormTint = vec3(1.08, 0.82, 0.74);
         color *= mix(vec3(1.0), stormTint, uStormMix);
-        gl_FragColor = vec4(color * 0.78, 1.0);
+        gl_FragColor = vec4(color * 0.72, 1.0);
       }
     `,
   });

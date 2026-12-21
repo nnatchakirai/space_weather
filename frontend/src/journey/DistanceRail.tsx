@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import type { Lang } from '../types/spaceWeather';
 import type { ChapterId } from './chapters';
 
@@ -33,7 +34,10 @@ export function DistanceRail({ lang, activeChapter, onJump, inert }: DistanceRai
   return (
     <nav className="distance-rail" aria-label={lang === 'ja' ? '旅程の位置' : '여정 위치'} inert={inert}>
       <span className="distance-rail__line" aria-hidden="true">
-        <span className="distance-rail__fill" style={{ transform: `scaleY(${activeIdx / (STOPS.length - 1)})` }} />
+        <span
+          className="distance-rail__fill"
+          style={{ '--rail': activeIdx / (STOPS.length - 1) } as CSSProperties}
+        />
       </span>
       <ol>
         {STOPS.map((stop, i) => (

@@ -75,7 +75,8 @@ export function TopNav({
             aria-pressed={mode === 'live'}
             onClick={() => onChangeMode('live')}
           >
-            {t.modeLive}
+            <span className="label-long">{t.modeLive}</span>
+            <span className="label-short" aria-hidden="true">LIVE</span>
           </button>
           <button
             type="button"
@@ -84,7 +85,8 @@ export function TopNav({
             onClick={() => onChangeMode('storm')}
           >
             <Zap size={12} aria-hidden="true" />
-            <span>{t.modeStorm}</span>
+            <span className="label-long">{t.modeStorm}</span>
+            <span className="label-short" aria-hidden="true">G4</span>
           </button>
         </div>
 
@@ -95,7 +97,8 @@ export function TopNav({
           aria-label="Switch Language"
         >
           <Globe size={13} aria-hidden="true" />
-          <span>{lang === 'ko' ? '日本語' : '한국어'}</span>
+          <span className="label-long">{lang === 'ko' ? '日本語' : '한국어'}</span>
+          <span className="label-short" aria-hidden="true">{lang === 'ko' ? 'JA' : 'KO'}</span>
         </button>
 
         <button
