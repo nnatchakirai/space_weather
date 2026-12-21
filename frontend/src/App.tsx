@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { TopNav } from './components/TopNav';
 import { useSpaceWeather } from './hooks/useSpaceWeather';
 import { translations } from './i18n/translations';
+import { UnifiedJourney } from './journey/UnifiedJourney';
 import type { Lang, VariantId } from './types/spaceWeather';
-import { VariantJourney } from './variants/VariantJourney';
 import { VariantObservatory } from './variants/VariantObservatory';
 
 function getInitialVariant(): VariantId {
@@ -56,7 +56,7 @@ export function App() {
           <p>{error ? `${t.loadingSub} (${error})` : t.loadingSub}</p>
         </main>
       ) : variant === 'v1' ? (
-        <VariantJourney snapshot={snapshot} lang={lang} onChangeMode={setMode} />
+        <UnifiedJourney snapshot={snapshot} lang={lang} onChangeMode={setMode} />
       ) : (
         <VariantObservatory snapshot={snapshot} lang={lang} />
       )}

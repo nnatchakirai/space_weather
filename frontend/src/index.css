@@ -397,3 +397,20 @@ a:hover { text-decoration-color: var(--color-accent); }
   .telemetry-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tel-item:nth-child(3) { border-left: 0; }
 }
+
+/* ── Unified journey: one fixed 3D stage behind the scroll chapters ─────────── */
+.story-stage { position: fixed; inset: 0; z-index: var(--z-base); }
+.unified-root .j-section { padding-bottom: calc(var(--space-xl) + 4.5rem); }
+.story-telemetry {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: var(--z-sticky);
+  transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+}
+.story-telemetry.is-hidden { transform: translateY(100%); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .story-telemetry { transition: none; }
+}
+@media (max-width: 780px) {
+  .story-telemetry .telemetry-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
