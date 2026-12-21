@@ -266,17 +266,6 @@ a:hover { text-decoration-color: var(--color-accent); }
 .site-footer__mast { font-size: var(--text-fig-s); font-weight: var(--display-weight); font-stretch: var(--display-stretch); color: var(--color-ink); }
 .site-footer__lines { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); font-size: var(--text-sm); color: var(--color-muted); }
 
-/* Chapter rail */
-.chapter-rail { position: fixed; right: var(--space-sm); top: 50%; transform: translateY(-50%); z-index: var(--z-sticky); display: flex; flex-direction: column; }
-.rail-dot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-xs); min-height: var(--hit); min-width: var(--hit); padding-inline: var(--space-xs); font-size: var(--text-sm); color: var(--color-muted); }
-.rail-label { opacity: 0; background: var(--color-paper-3); padding: var(--space-3xs) var(--space-xs); white-space: nowrap; transition: opacity var(--dur-short) var(--ease-out); }
-.rail-dot:hover .rail-label,
-.rail-dot:focus-visible .rail-label,
-.rail-dot.is-active .rail-label { opacity: 1; color: var(--color-ink); }
-.rail-tick { width: 14px; height: 2px; background: var(--color-rule-2); transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
-.rail-dot:hover .rail-tick { background: var(--color-ink-2); }
-.rail-dot.is-active .rail-tick { background: var(--color-accent); transform: scaleX(1.35); }
-
 .spot-tooltip,
 .obs-tooltip { position: fixed; z-index: var(--z-tooltip); pointer-events: none; padding: var(--space-sm) var(--space-md); background: var(--color-paper-3); box-shadow: var(--shadow-card); font-size: var(--text-sm); }
 .spot-tooltip__head { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-ink); }
@@ -364,7 +353,6 @@ a:hover { text-decoration-color: var(--color-accent); }
   .impact-bottom { grid-template-columns: minmax(0, 1fr); }
   .sector-cell { grid-template-columns: var(--space-lg) minmax(0, 1fr) 5rem; }
   .sector-cell p { grid-column: 2 / -1; grid-row: 2; }
-  .chapter-rail .rail-label { display: none; }
   .observatory-root { grid-template-columns: 11rem minmax(0, 1fr) auto; }
   .inspector.is-open { width: 16rem; }
 }
@@ -418,13 +406,106 @@ a:hover { text-decoration-color: var(--color-accent); }
 /* ── Explore mode: the story steps aside, dock and inspector frame the scene ── */
 html.is-exploring { overflow: hidden; }
 .unified-root.is-exploring .journey-sections,
-.unified-root.is-exploring .chapter-rail { opacity: 0; pointer-events: none; }
-.unified-root .journey-sections,
-.unified-root .chapter-rail { transition: opacity var(--dur-short) var(--ease-out); }
+
+.unified-root .journey-sections { transition: opacity var(--dur-short) var(--ease-out); }
 .explore-ui { position: fixed; inset: var(--nav-height) 0 auto 0; bottom: 5.25rem; z-index: var(--z-sticky); display: flex; justify-content: space-between; pointer-events: none; }
 .explore-ui > * { pointer-events: auto; max-height: 100%; }
 .explore-ui .cam-dock { width: 14rem; align-self: flex-start; }
 .explore-ui .inspector { margin-left: auto; }
 @media (max-width: 780px) {
   .explore-ui .cam-dock { display: none; }
+}
+
+/* ══════════ Journey design layer ══════════
+ * One bold thing: the 3D scene. Text sits straight on it behind a soft scrim, no boxed cards.
+ * Headings are Plex at a firm 500; only figures use the wide Mona Sans, so numbers read as instruments.
+ */
+html:has(.unified-root) { scroll-padding-top: 0; }
+/* Korean breaks between words, not inside them */
+:lang(ko) body { word-break: keep-all; overflow-wrap: anywhere; }
+.unified-root h1, .unified-root h2 { font-stretch: 100%; font-weight: 500; line-height: 1.18; }
+.unified-root .measure,
+.unified-root .telemetry-val,
+.unified-root .stat-pair strong,
+.unified-root .kpi-cell strong,
+.unified-root .jeju-total strong,
+.tel-item strong,
+.ins-dual { font-family: var(--font-figure); }
+
+/* chapters: a scrim from the text's edge instead of a card */
+.unified-root .j-section { position: relative; }
+.unified-root .j-section.align-right::before,
+.unified-root .j-section.align-left::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.unified-root .j-section.align-right::before { background: linear-gradient(to left, rgb(4 6 11 / 0.86) 0%, rgb(4 6 11 / 0.6) 36%, transparent 62%); }
+.unified-root .j-section.align-left::before { background: linear-gradient(to right, rgb(4 6 11 / 0.86) 0%, rgb(4 6 11 / 0.6) 36%, transparent 62%); }
+.unified-root .instrument-sheet {
+  background: none;
+  box-shadow: none;
+  padding: 0 0 0 var(--space-lg);
+  border-left: 1px solid var(--journey-accent);
+  width: min(30rem, 100%);
+}
+.unified-root .align-right .instrument-sheet { margin-right: calc(var(--space-3xl) + var(--space-lg)); }
+.unified-root .chapter-title { font-size: var(--text-section); max-width: 18ch; }
+.unified-root .impact-head .chapter-title { max-width: none; }
+.unified-root .chapter-desc { color: var(--corona-2); font-size: 0.9375rem; }
+.unified-root .stat-pair,
+.unified-root .kpi-strip { border-color: var(--color-rule); }
+.unified-root .stat-pair strong,
+.unified-root .kpi-cell:first-child strong { color: var(--journey-accent); }
+
+/* hero: left-aligned, the status as a sentence, the four readings as a quiet ledger beneath */
+.unified-root .j-hero { position: relative; padding: calc(var(--nav-height) + var(--space-xl)) var(--gutter) var(--space-xl); justify-content: flex-end; gap: var(--space-xl); }
+.unified-root .j-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(to top, rgb(4 6 11 / 0.9) 0%, rgb(4 6 11 / 0.55) 38%, transparent 70%); }
+.unified-root .hero-core { flex: 0 0 auto; margin-inline: 0; align-items: flex-start; text-align: left; width: min(40rem, 100%); padding-block: 0; }
+.unified-root .hero-meta-row,
+.unified-root .hero-actions { justify-content: flex-start; }
+.unified-root .hero-title { max-width: 16ch; font-size: clamp(2.25rem, 4.4vw, 3.75rem); }
+.unified-root .hero-narrative { color: var(--corona-2); max-width: 46ch; }
+.unified-root .level-tag { font-size: var(--text-md); }
+.unified-root .hero-base { background: none; box-shadow: none; padding: var(--space-md) 0 0; border-top: 1px solid var(--color-rule); width: min(48rem, 100%); }
+.unified-root .telemetry-cell { border-left: 0; padding-left: 0; }
+.unified-root .telemetry-val { font-size: 1.75rem; }
+
+.unified-root .btn-primary { background: var(--journey-accent); color: var(--void); }
+.unified-root .btn-secondary { box-shadow: inset 0 0 0 1px var(--color-rule-2); }
+
+/* impact: the closing chapter keeps a solid ground, it is a reading table, not a view */
+.unified-root .impact-sheet { background: rgb(4 6 11 / 0.92); box-shadow: none; border-top: 1px solid var(--journey-accent); }
+.unified-root .summary-col { background: rgb(238 232 221 / 0.04); }
+
+/* bottom readings: thinner, translucent over the scene */
+.story-telemetry .telemetry-bar { background: rgb(4 6 11 / 0.84); backdrop-filter: blur(6px); border-top: 1px solid var(--color-rule); }
+.story-telemetry .tel-item { padding: var(--space-sm) var(--space-lg); }
+.story-telemetry .tel-item strong { font-size: var(--text-md); }
+
+/* distance rail: Sun at the top, Earth at the bottom */
+.distance-rail { position: fixed; right: var(--space-lg); top: 50%; transform: translateY(-50%); z-index: var(--z-sticky); display: flex; transition: opacity var(--dur-short) var(--ease-out); }
+.distance-rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-lg); position: relative; }
+.distance-rail__line { position: absolute; right: 5px; top: 22px; bottom: 22px; width: 1px; background: var(--color-rule-2); }
+.distance-rail__fill { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--photosphere), var(--magnetosphere)); transform-origin: top; transition: transform var(--dur-long) var(--ease-out); }
+.rail-stop { display: flex; align-items: center; flex-direction: row-reverse; gap: var(--space-sm); min-height: var(--hit); text-align: right; color: var(--haze); }
+.rail-stop__mark { position: relative; z-index: 1; width: 11px; height: 11px; border-radius: 50%; background: var(--void); box-shadow: inset 0 0 0 1px var(--color-rule-2); transition: box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); flex-shrink: 0; }
+.rail-stop.is-passed .rail-stop__mark { box-shadow: inset 0 0 0 1px var(--journey-accent); }
+.rail-stop.is-active .rail-stop__mark { background: var(--journey-accent); box-shadow: 0 0 0 4px rgb(4 6 11 / 0.9), 0 0 0 5px var(--journey-accent); }
+.rail-stop__text { display: flex; flex-direction: column; line-height: 1.25; opacity: 0; transform: translateX(4px); transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out); }
+.rail-stop__name { font-size: var(--text-sm); color: var(--corona); }
+.rail-stop__where { font-size: var(--text-xs); color: var(--haze); }
+.rail-stop.is-active .rail-stop__text,
+.rail-stop:hover .rail-stop__text,
+.rail-stop:focus-visible .rail-stop__text { opacity: 1; transform: none; }
+.unified-root.is-exploring .distance-rail { opacity: 0; pointer-events: none; }
+
+@media (max-width: 780px) {
+  .distance-rail { right: var(--space-xs); }
+  .rail-stop__text { display: none; }
+  .unified-root .align-right .instrument-sheet { margin-right: var(--space-xl); }
+  .unified-root .j-section.align-right::before,
+  .unified-root .j-section.align-left::before { background: rgb(4 6 11 / 0.72); }
 }

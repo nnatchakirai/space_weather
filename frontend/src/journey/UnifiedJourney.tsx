@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Sun } from 'lucide-react';
 import { SimBanner } from '../components/SimBanner';
 import { TelemetryBar } from '../components/TelemetryBar';
@@ -64,7 +64,10 @@ export function UnifiedJourney({ snapshot, lang, onChangeMode, exploring, onExit
   }, [exploring]);
 
   return (
-    <div className={`journey-root unified-root ${isStorm ? 'is-storm' : ''} ${exploring ? 'is-exploring' : ''}`}>
+    <div
+      className={`journey-root unified-root ${isStorm ? 'is-storm' : ''} ${exploring ? 'is-exploring' : ''}`}
+      style={{ '--journey': progress.toFixed(3) } as CSSProperties}
+    >
       <div className="story-stage" aria-hidden="true">
         {use3D ? (
           <ObservatoryScene

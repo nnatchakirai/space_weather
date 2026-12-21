@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
-import { translations } from '../i18n/translations';
 import type { Lang, SpaceWeatherSnapshot, ViewMode } from '../types/spaceWeather';
+import { DistanceRail } from './DistanceRail';
 import { EarthChapter } from './chapters/EarthChapter';
 import { HeroChapter } from './chapters/HeroChapter';
 import { ImpactChapter } from './chapters/ImpactChapter';
@@ -36,7 +36,6 @@ export function StoryLayer({
   onProgress,
   paused = false,
 }: StoryLayerProps) {
-  const t = translations[lang];
   const rootRef = useRef<HTMLElement | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
   const callbacks = useRef({ onChapterChange, onJejuChange, onProgress });
@@ -135,20 +134,7 @@ export function StoryLayer({
 
   return (
     <>
-      <aside className="chapter-rail" aria-label={lang === 'ja' ? '章の移動' : '챕터 이동'} inert={paused}>
-        {t.v1.chapters.map((ch) => (
-          <button
-            key={ch.id}
-            type="button"
-            className={`rail-dot ${activeChapter === ch.id ? 'is-active' : ''}`}
-            aria-current={activeChapter === ch.id ? 'true' : undefined}
-            onClick={() => jumpTo(ch.id)}
-          >
-            <span className="rail-label">{ch.label}</span>
-            <span className="rail-tick" aria-hidden="true" />
-          </button>
-        ))}
-      </aside>
+      <DistanceRail lang={lang} activeChapter={activeChapter} onJump={(id) => jumpTo(id)} inert={paused} />
 
       <main id="main-content" ref={rootRef} className="journey-sections" inert={paused}>
         <HeroChapter {...chapterProps} />

@@ -37,3 +37,34 @@
   --text-fig-s: clamp(1.75rem, 2.8vw, 2.5rem);
   --text-title: 1.125rem;
 }
+
+/*
+ * Journey palette. The page is the space between the Sun and the Earth:
+ * the accent runs from photosphere amber at the Sun to magnetosphere cyan at the Earth,
+ * driven by --journey (0 at the top of the story, 1 at the end).
+ */
+:root {
+  --void: #04060b;
+  --corona: #eee8dd;
+  --corona-2: #c9c4bb;
+  --haze: #8e95a3;
+  --photosphere: #f0a43a;
+  --magnetosphere: #6cc6e8;
+  --journey: 0;
+  --journey-accent: color-mix(in oklab, var(--photosphere), var(--magnetosphere) calc(var(--journey) * 100%));
+
+  --color-paper: var(--void);
+  --color-ink: var(--corona);
+  --color-ink-2: var(--corona-2);
+  --color-muted: var(--haze);
+  --color-rule: rgb(238 232 221 / 0.12);
+  --color-rule-2: rgb(238 232 221 / 0.24);
+  --color-paper-bar: rgb(4 6 11 / 0.82);
+
+  --font-body: "IBM Plex Sans KR", "IBM Plex Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-figure: "Mona Sans", var(--font-body);
+  --display-weight: 500;
+  --tracking-display: -0.02em;
+}
+:lang(ja) { --font-body: "IBM Plex Sans JP", "IBM Plex Sans KR", ui-sans-serif, system-ui, sans-serif; }

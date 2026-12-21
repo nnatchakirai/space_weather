@@ -24,8 +24,8 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
               ? 'G4 極端な磁気嵐'
               : 'G4 극심한 지자기 폭풍'
             : lang === 'ja'
-              ? '今日の宇宙天気'
-              : '오늘의 우주날씨'}
+              ? '太陽から地球まで、今日の宇宙天気'
+              : '태양에서 지구까지, 오늘의 우주날씨'}
         </h1>
         <p className="hero-narrative">{getHeroNarrative(snapshot, lang)}</p>
         <div className="hero-actions">
