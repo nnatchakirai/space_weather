@@ -3,11 +3,12 @@
 [![CI](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml/badge.svg)](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml)
 
 우주항공청 우주환경센터(`https://spaceweather.kasa.go.kr/api/`)의 실시간 공공 Open API를 수집·정제·캐싱하여, **마우스 커서 및 스크롤 물리 모션**으로 직관적으로 보여주는 웹 플랫폼입니다.  
-두 가지 시각화 시안을 **병렬 구축**하여 상단 탭 또는 URL(`/v1`, `/v2`)로 즉시 비교할 수 있습니다.
+태양에서 지구까지 스크롤로 따라가는 **여정 화면** 하나에, 같은 3D 장면을 직접 조작하는 **탐색 모드**를 함께 담았습니다.
 
 ## 주요 URL
-- **1안 · 시네마틱 우주 여정 스크롤형**: `http://localhost:5173/v1`
-- **2안 · 3D 실시간 관제실 (Three.js WebGL)**: `http://localhost:5173/v2`
+- **여정 (기본 화면)**: `http://localhost:5173/` (챕터 주소: `/#sun`, `/#wind`, `/#earth`, `/#jeju`, `/#impact`)
+- **직접 탐색 (3D 자유 조작)**: `http://localhost:5173/explore`
+  - 예전 비교용 주소 `/v1`, `/v2`는 각각 여정과 탐색 화면으로 이동합니다.
 - **백엔드 API**: `http://localhost:8080/api/space-weather/live`
   - 폭풍 시뮬레이션: `GET /api/space-weather/live?mode=storm`
   - SQL 스냅샷 이력: `GET /api/space-weather/history`
