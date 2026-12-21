@@ -83,18 +83,18 @@ export function createHighResEarthTextures(): EarthTextureBundle {
 
   // Deep slate-navy ocean bathymetry gradient (Rim palette)
   const oceanGrad = aCtx.createLinearGradient(0, 0, 0, height);
-  oceanGrad.addColorStop(0, '#0c1622');
-  oceanGrad.addColorStop(0.22, '#0e1c2b');
-  oceanGrad.addColorStop(0.5, '#0b1826');
-  oceanGrad.addColorStop(0.78, '#0e1c2b');
-  oceanGrad.addColorStop(1, '#0b141e');
+  oceanGrad.addColorStop(0, '#16304a');
+  oceanGrad.addColorStop(0.22, '#0d2c4f');
+  oceanGrad.addColorStop(0.5, '#0a2a52');
+  oceanGrad.addColorStop(0.78, '#0d2c4f');
+  oceanGrad.addColorStop(1, '#1a3550');
   aCtx.fillStyle = oceanGrad;
   aCtx.fillRect(0, 0, width, height);
 
   // Subtle ocean graticule
   aCtx.beginPath();
   aPath(graticule);
-  aCtx.strokeStyle = 'rgba(122, 184, 238, 0.11)';
+  aCtx.strokeStyle = 'rgba(150, 190, 220, 0.04)';
   aCtx.lineWidth = 1;
   aCtx.stroke();
 
@@ -105,13 +105,15 @@ export function createHighResEarthTextures(): EarthTextureBundle {
   aCtx.clip();
 
   const landGrad = aCtx.createLinearGradient(0, 0, 0, height);
-  landGrad.addColorStop(0, '#b5c2cc'); // Arctic
-  landGrad.addColorStop(0.14, '#2c3842');
-  landGrad.addColorStop(0.32, '#2d3b42');
-  landGrad.addColorStop(0.5, '#33403c');
-  landGrad.addColorStop(0.68, '#2d3a3c');
-  landGrad.addColorStop(0.86, '#363f48');
-  landGrad.addColorStop(1, '#c8d1d8'); // Antarctic
+  landGrad.addColorStop(0, '#dfe6ea'); // Arctic ice
+  landGrad.addColorStop(0.1, '#8e9a92'); // tundra
+  landGrad.addColorStop(0.2, '#3f5a3a'); // boreal forest
+  landGrad.addColorStop(0.33, '#7a6a4a'); // northern arid belt
+  landGrad.addColorStop(0.5, '#2f5130'); // tropics
+  landGrad.addColorStop(0.66, '#7d6b48'); // southern arid belt
+  landGrad.addColorStop(0.82, '#4a5d45');
+  landGrad.addColorStop(0.9, '#e6ecef'); // Antarctic ice
+  landGrad.addColorStop(1, '#eef2f4');
   aCtx.fillStyle = landGrad;
   aCtx.fillRect(0, 0, width, height);
 
@@ -124,8 +126,8 @@ export function createHighResEarthTextures(): EarthTextureBundle {
       const n = fbm2D(noiseTerrain, (x / width) * 10, (y / height) * 5, 3);
       if (n > 0.18) {
         aCtx.fillStyle = latNorm > 0.25 && latNorm < 0.42
-          ? `rgba(148, 128, 96, ${(n * 0.22).toFixed(3)})` // arid belts
-          : `rgba(104, 126, 134, ${(n * 0.18).toFixed(3)})`;
+          ? `rgba(176, 146, 98, ${(n * 0.35).toFixed(3)})` // arid belts
+          : `rgba(70, 96, 62, ${(n * 0.3).toFixed(3)})`;
         aCtx.fillRect(x, y, step, step);
       } else if (n < -0.15) {
         aCtx.fillStyle = `rgba(14, 18, 22, ${(-n * 0.3).toFixed(3)})`;
@@ -138,14 +140,14 @@ export function createHighResEarthTextures(): EarthTextureBundle {
   // Crisp country borders & sky-blue coastlines
   aCtx.beginPath();
   aPath(countries);
-  aCtx.strokeStyle = 'rgba(122, 184, 238, 0.20)';
-  aCtx.lineWidth = 0.85;
+  aCtx.strokeStyle = 'rgba(220, 230, 235, 0.07)';
+  aCtx.lineWidth = 0.6;
   aCtx.stroke();
 
   aCtx.beginPath();
   aPath(land);
-  aCtx.strokeStyle = 'rgba(122, 184, 238, 0.48)';
-  aCtx.lineWidth = 1.4;
+  aCtx.strokeStyle = 'rgba(190, 215, 230, 0.18)';
+  aCtx.lineWidth = 1;
   aCtx.stroke();
 
   // Major East Asian & global night-light clusters (subtle golden emissive look)

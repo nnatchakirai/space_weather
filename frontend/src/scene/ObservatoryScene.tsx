@@ -8,7 +8,10 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {
   createAtmosphereMaterial,
+  MAX_SUNSPOTS,
   createAuroraCurtainMaterial,
+  createCoronaMaterial,
+  createEarthMaterial,
   createMagnetosphereLineMaterial,
   createSunPhotosphereMaterial,
 } from '../graphics/shaders';
@@ -54,6 +57,17 @@ function createGlowTexture(inner: string, mid: string): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
+/**
+ * Angular radius for a drawn sunspot. KASA gives the area change as "증가(150→320)" in millionths of a
+ * hemisphere; the true size would be a speck at this scale, so it is exaggerated but kept in proportion.
+ */
+function sunspotRadius(sizeChange: string, storm: boolean): number {
+  const nums = sizeChange.match(/\d+(?:\.\d+)?/g);
+  const area = nums ? Number(nums[nums.length - 1]) : 100;
+  const r = 0.03 + Math.sqrt(Math.max(area, 0)) * 0.0035;
+  return Math.min(0.13, Math.max(0.04, r)) * (storm ? 1.1 : 1);
+}
+
 function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vector3 {
   const phi = ((90 - latDeg) * Math.PI) / 180;
   const theta = ((lonDeg + 180) * Math.PI) / 180;
@@ -66,7 +80,8 @@ function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vec
 
 const PRESET_POS: Record<CameraPreset, { target: [number, number, number]; pos: [number, number, number] }> = {
   overview: { target: [1.2, 0, 0], pos: [5.5, 6.8, 30.5] },
-  sun: { target: [-10.5, 0, 0], pos: [-14.2, 2.2, 11.4] },
+  // seen from between the Sun and the Earth, so the Earth-facing disc and its spots are in view
+  sun: { target: [-10.5, 0.3, -5.6], pos: [3.2, 3.0, 3.4] },
   wind: { target: [-1.2, 0, 0], pos: [0.4, 2.8, 17.5] },
   earth: { target: [8.5, 0, 0], pos: [14.2, 3.2, 9.8] },
   jeju: { target: [8.5, 0.9, 0], pos: [14.5, 3.8, 4.4] },
@@ -226,12 +241,16 @@ export function ObservatoryScene({
     sunGroup.add(sunMesh);
     interactables.push(sunMesh);
 
+    const coronaMat = createCoronaMaterial(3.4, 8.6);
+    const corona = new THREE.Mesh(new THREE.SphereGeometry(8.6, 48, 48), coronaMat);
+    sunGroup.add(corona);
+
     const sunGlowTex = createGlowTexture('rgba(248, 206, 146, 0.75)', 'rgba(240, 140, 56, 0.22)');
     const sunGlowMat = new THREE.SpriteMaterial({
       map: sunGlowTex,
       color: 0xf08c38,
       transparent: true,
-      opacity: 0.58,
+      opacity: 0.12,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -245,7 +264,7 @@ export function ObservatoryScene({
     const flareMat = new THREE.MeshBasicMaterial({
       color: 0xf08c38,
       transparent: true,
-      opacity: 0.56,
+      opacity: 0.3,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -255,7 +274,7 @@ export function ObservatoryScene({
       const pMid = new THREE.Vector3(Math.cos(ang) * 4.55, Math.sin(ang) * 4.55, 0.9 * Math.cos(i * 2));
       const p2 = new THREE.Vector3(Math.cos(ang + 0.2) * 3.3, Math.sin(ang + 0.2) * 3.3, -0.3 * Math.sin(i));
       const curve = new THREE.QuadraticBezierCurve3(p1, pMid, p2);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.055, 8, false), flareMat);
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.03, 6, false), flareMat);
       flareGroup.add(tube);
     }
 
@@ -272,24 +291,27 @@ export function ObservatoryScene({
         const idx = interactables.indexOf(child);
         if (idx >= 0) interactables.splice(idx, 1);
       }
-      for (const sp of snap.sunspots) {
+      const spots = sunShaderMat.uniforms.uSpots.value as THREE.Vector4[];
+      const list = snap.sunspots.slice(0, MAX_SUNSPOTS);
+      list.forEach((sp, i) => {
         const lat = (sp.latDeg * Math.PI) / 180;
         const lon = (sp.lonDeg * Math.PI) / 180;
-        const r = 3.48;
-        const pos = new THREE.Vector3(
-          r * Math.cos(lat) * Math.cos(lon),
-          r * Math.sin(lat),
-          r * Math.cos(lat) * Math.sin(lon)
-        );
+        // +x faces the Earth, so heliographic longitude 0 is the centre of the disc as seen from here
+        const dir = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+        const radius = sunspotRadius(sp.sizeChange, snap.mode === 'STORM');
+        spots[i].set(dir.x, dir.y, dir.z, radius);
+
+        // invisible hit target over the drawn spot, for the hover tooltip
         const marker = new THREE.Mesh(
-          new THREE.SphereGeometry(snap.mode === 'STORM' ? 0.34 : 0.24, 16, 16),
-          new THREE.MeshBasicMaterial({ color: snap.mode === 'STORM' ? 0xee6644 : 0xf6c58b })
+          new THREE.SphereGeometry(3.4 * Math.sin(radius) * 1.15, 12, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
         );
-        marker.position.copy(pos);
+        marker.position.copy(dir.multiplyScalar(3.4));
         marker.userData = { kind: 'sunspot', spot: sp };
         spotGroup.add(marker);
         interactables.push(marker);
-      }
+      });
+      sunShaderMat.uniforms.uSpotCount.value = list.length;
     };
     rebuildSunspots(snapshotRef.current);
 
@@ -329,15 +351,11 @@ export function ObservatoryScene({
     const earthSpinner = new THREE.Group();
     earthGroup.add(earthSpinner);
 
+    const earthMat = createEarthMaterial(earthTextures.albedoMap, earthTextures.bumpMap);
+    earthMat.uniforms.uSunPos.value.copy(sunGroup.position);
     const earthMesh = new THREE.Mesh(
       new THREE.SphereGeometry(2.15, 64, 64),
-      new THREE.MeshStandardMaterial({
-        map: earthTextures.albedoMap,
-        bumpMap: earthTextures.bumpMap,
-        bumpScale: 0.09,
-        roughness: 0.58,
-        metalness: 0.14,
-      })
+      earthMat
     );
     earthMesh.userData = { kind: 'earth' };
     earthSpinner.add(earthMesh);
@@ -510,6 +528,9 @@ export function ObservatoryScene({
       sunShaderMat.uniforms.uStormMix.value = stormMix;
 
       atmoMat.uniforms.uStormMix.value = stormMix;
+      earthMat.uniforms.uStormMix.value = stormMix;
+      coronaMat.uniforms.uTime.value = elapsed;
+      coronaMat.uniforms.uStormMix.value = stormMix;
 
       auroraMat.uniforms.uTime.value = elapsed;
       auroraMat.uniforms.uKp.value = kpNorm;
@@ -526,7 +547,7 @@ export function ObservatoryScene({
       bloomPass.strength = 0.42 + stormMix * 0.24;
 
       sunGlowMat.color.setHex(isStorm ? 0xee6644 : 0xf08c38);
-      sunGlowMat.opacity = (isStorm ? 0.72 : 0.56) + Math.sin(elapsed * 2.2) * 0.05;
+      sunGlowMat.opacity = (isStorm ? 0.18 : 0.12) + Math.sin(elapsed * 2.2) * 0.02;
       const gScale = (isStorm ? 15.8 : 14.0) + Math.sin(elapsed * 1.8) * 0.35;
       sunGlow.scale.set(gScale, gScale, 1);
       flareMat.color.setHex(isStorm ? 0xee6644 : 0xf08c38);
@@ -670,6 +691,8 @@ export function ObservatoryScene({
       sunGlowTex.dispose();
       particleTex.dispose();
       sunShaderMat.dispose();
+      coronaMat.dispose();
+      earthMat.dispose();
       atmoMat.dispose();
       auroraMat.dispose();
       fieldLineMat.dispose();
