@@ -159,13 +159,13 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         Math.max(width, height) * 0.92
       );
       if (isStorm) {
-        bgGrad.addColorStop(0, '#1b0e0c');
-        bgGrad.addColorStop(0.5, '#110a09');
-        bgGrad.addColorStop(1, '#0c0807');
+        bgGrad.addColorStop(0, '#1a0a16');
+        bgGrad.addColorStop(0.5, '#100712');
+        bgGrad.addColorStop(1, '#090510');
       } else {
-        bgGrad.addColorStop(0, '#151311');
-        bgGrad.addColorStop(0.5, '#100e0d');
-        bgGrad.addColorStop(1, '#0d0c0b');
+        bgGrad.addColorStop(0, '#050c26');
+        bgGrad.addColorStop(0.5, '#030a22');
+        bgGrad.addColorStop(1, '#02071d');
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);

@@ -1,91 +1,39 @@
-/* Hallmark · tokens: Rim (night) · v2.0.0 */
 :root {
-  /* Surfaces (Rim night colourway, warm black paper) */
-  --color-paper: oklch(9% 0.008 75);
-  --color-paper-2: oklch(12.5% 0.009 75);
-  --color-paper-3: oklch(6.5% 0.007 75);
-  --color-paper-scrim: oklch(9% 0.008 75 / 0.86);
-  --color-paper-bar: oklch(9% 0.008 75 / 0.92);
-  --color-paper-tint: oklch(12.5% 0.009 75 / 0.90);
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(14% 0.048 264); --color-paper-2: oklch(18.5% 0.052 264); --color-paper-3: oklch(23% 0.055 264);
+  --color-ink: oklch(95% 0.016 250); --color-ink-2: oklch(88% 0.05 245); --color-muted: oklch(73% 0.04 256);
+  --color-rule: oklch(29% 0.058 264); --color-rule-2: oklch(40% 0.06 262);
+  --color-accent: oklch(80% 0.11 230); --color-accent-2: oklch(58% 0.1 236); --color-accent-ink: oklch(16% 0.05 264); --color-focus: oklch(84% 0.12 228);
+  --font-display: "Mona Sans", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display); --font-outlier: var(--font-display);
+  --radius-card: 0; --radius-pill: 0; --rule-hair: 1px;
+  --shadow-card: 0 24px 48px -24px oklch(6% 0.04 264 / 0.7);
+  --tracking-display: -0.015em; --display-weight: 300; --display-stretch: 125%;
+}
 
-  /* Ink & rules */
-  --color-ink: oklch(94% 0.010 80);
-  --color-ink-2: oklch(84% 0.011 80);
-  --color-muted: oklch(68% 0.012 80);
-  --color-muted-2: oklch(52% 0.010 80);
-  --color-rule: oklch(25% 0.010 78);
-  --color-rule-2: oklch(17% 0.009 78);
-
-  /* Signals (orange primary, sky-blue secondary, semantic alert states) */
-  --color-accent: oklch(72% 0.17 45);
-  --color-accent-ink: oklch(10% 0.02 45);
-  --color-accent-soft: oklch(72% 0.17 45 / 0.14);
-  --color-accent-2: oklch(74% 0.12 250);
-  --color-accent-2-soft: oklch(74% 0.12 250 / 0.14);
-  --color-focus: oklch(78% 0.15 45);
-
-  --color-level-calm: oklch(74% 0.12 250);
-  --color-level-watch: oklch(80% 0.13 85);
-  --color-level-warning: oklch(72% 0.17 45);
-  --color-level-severe: oklch(66% 0.21 25);
-  --color-severe-soft: oklch(66% 0.21 25 / 0.16);
-  --color-severe-ink: oklch(96% 0.01 25);
-
-  /* Typography */
-  --font-display: "Switzer", "Noto Sans KR", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
+/* SOLARIS project tokens: alert levels are data semantics and stay readable on the cold ground */
+:root {
+  --color-level-calm: oklch(80% 0.11 230);
+  --color-level-watch: oklch(84% 0.13 95);
+  --color-level-warning: oklch(76% 0.16 55);
+  --color-level-severe: oklch(68% 0.21 25);
+  --color-severe-wash: oklch(24% 0.09 20);
+  --color-paper-bar: oklch(14% 0.048 264 / 0.96);
+  --font-display: "Mona Sans", "Noto Sans KR", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-display);
-  --font-outlier: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --display-weight: 500;
-  --tracking-display: -0.04em;
-  --tracking-section: -0.03em;
-
-  --text-xs: 0.75rem;
-  --text-sm: 0.8125rem;
-  --text-md: 0.9375rem;
-  --text-base: 1rem;
-  --text-lg: 1.125rem;
-  --text-title: clamp(1.25rem, 1.8vw, 1.5rem);
-  --text-section: clamp(1.75rem, 2.8vw, 2.5rem);
-  --text-display-s: clamp(1.625rem, 2.8vw, 2.5rem);
-  --text-display: clamp(2.5rem, 5.4vw, 4.75rem);
-
-  /* Spacing scale */
-  --space-3xs: 2px;
-  --space-2xs: 4px;
-  --space-xs: 8px;
-  --space-sm: 12px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 40px;
-  --space-2xl: 64px;
-  --space-3xl: 96px;
-  --space-4xl: 144px;
-
-  /* Layout & geometry (strict zero radius) */
-  --container-max: 1440px;
+  --font-outlier: var(--font-display);
   --nav-height: 56px;
-  --radius-card: 0;
-  --radius-pill: 0;
-  --radius-input: 0;
-  --rule-hair: 1px;
-  --shadow-card: none;
-
-  /* Motion */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-in: cubic-bezier(0.64, 0, 0.78, 0);
-  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --dur-micro: 120ms;
-  --dur-short: 220ms;
-  --dur-long: 420ms;
-
-  /* Layering */
-  --z-base: 1;
-  --z-raised: 10;
-  --z-dropdown: 100;
-  --z-sticky: 200;
-  --z-sticky-nav: 300;
-  --z-modal: 400;
-  --z-toast: 500;
-  --z-tooltip: 600;
+  --hit: 44px;
+  --text-display: clamp(2.75rem, 5.2vw, 4.5rem);
+  --text-section: clamp(1.75rem, 2.6vw, 2.375rem);
+  --text-fig: clamp(3.5rem, 7vw, 6.5rem);
+  --text-fig-s: clamp(1.75rem, 2.8vw, 2.5rem);
+  --text-title: 1.125rem;
 }

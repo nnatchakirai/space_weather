@@ -98,13 +98,13 @@ export function ObservatoryScene({ snapshot, preset, lang, onTooltip }: Observat
     const height = container.clientHeight || window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
-    renderer.setClearColor(0x090807, 1);
+    renderer.setClearColor(0x01030c, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x090807, 0.0085);
+    scene.fog = new THREE.FogExp2(0x01030c, 0.0085);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
     camera.position.set(...PRESET_POS.overview.pos);

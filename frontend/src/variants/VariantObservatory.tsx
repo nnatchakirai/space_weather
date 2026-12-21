@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ChevronLeft,
@@ -45,6 +45,23 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
   const [tooltip, setTooltip] = useState<TooltipInfo | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
 
+  // the WebGL stage sizes to its grid cell, so tell it whenever that cell changes size
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+    });
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, []);
+
   const isStorm = snapshot.mode === 'STORM';
   const levelColor = LEVEL_COLORS[snapshot.overallLevel];
   const day1 = snapshot.probabilities.days[0];
@@ -57,12 +74,14 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
 
   return (
     <main id="main-content" className={`observatory-root ${isStorm ? 'is-storm' : ''}`}>
-      <ObservatoryScene
-        snapshot={snapshot}
-        preset={preset}
-        lang={lang}
-        onTooltip={setTooltip}
-      />
+      <div className="obs-stage" ref={stageRef}>
+        <ObservatoryScene
+          snapshot={snapshot}
+          preset={preset}
+          lang={lang}
+          onTooltip={setTooltip}
+        />
+      </div>
 
       {isStorm && (
         <div className="sim-banner" role="status">
@@ -72,7 +91,7 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
       )}
 
       {/* Left Camera Preset Dock */}
-      <aside className="cam-dock ticks" aria-label={t.v2.missionTitle}>
+      <aside className="cam-dock" aria-label={t.v2.missionTitle}>
         <div className="cam-dock__title">{t.v2.missionTitle}</div>
         {PRESET_LIST.map(({ id, icon: Icon }) => (
           <button
@@ -90,7 +109,7 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
       </aside>
 
       {/* Right Collapsible Live Inspector */}
-      <aside className={`inspector ticks ${panelOpen ? 'is-open' : 'is-collapsed'}`}>
+      <aside className={`inspector ${panelOpen ? 'is-open' : 'is-collapsed'}`}>
         <button
           type="button"
           className="inspector-toggle"
@@ -136,7 +155,7 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
                     <span className="measure">D+{d.dayOffset}</span>
                     <strong
                       className="measure"
-                      style={{ color: d.g1 >= 50 ? 'var(--color-level-severe)' : 'var(--color-accent-2)' }}
+                      style={{ color: d.g1 >= 50 ? 'var(--color-level-severe)' : 'var(--color-accent)' }}
                     >
                       G1 {d.g1}%
                     </strong>
@@ -170,12 +189,12 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
       </aside>
 
       {/* Bottom Telemetry Bar */}
-      <footer className="telemetry-bar ticks">
+      <footer className="telemetry-bar">
         <div className="tel-item">
           <span>{t.v2.windLabel}</span>
           <strong
             className="measure"
-            style={{ color: isStorm ? 'var(--color-level-severe)' : 'var(--color-accent-2)' }}
+            style={{ color: isStorm ? 'var(--color-level-severe)' : 'var(--color-accent)' }}
           >
             {snapshot.solarWind.bulkSpeed.toFixed(1)} km/s
           </strong>

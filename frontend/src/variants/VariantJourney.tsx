@@ -3,7 +3,6 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import {
-  Activity,
   ChevronDown,
   Compass,
   Plane,
@@ -188,53 +187,42 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
       </aside>
 
       <main id="main-content" className="journey-sections">
-        {/* HERO: Rim Ledge Posture */}
+        {/* HERO: Corridor posture, the head sits on the path from the Sun to the Earth */}
         <section id="hero" className="j-section j-hero">
-          <div className="hero-frame ticks">
-            <div className="hero-top">
-              <h1 className="hero-title">
-                {isStorm
-                  ? lang === 'ja'
-                    ? 'G4 極端な磁気嵐'
-                    : 'G4 극심한 지자기 폭풍'
-                  : lang === 'ja'
-                    ? '今日の宇宙天気'
-                    : '오늘의 우주날씨'}
-              </h1>
-
-              <div className="hero-aside">
-                <div className="hero-meta-row">
-                  <span
-                    className="level-tag"
-                    style={{ borderColor: levelColor, color: levelColor }}
-                    role="status"
-                  >
-                    {t.level[snapshot.overallLevel]}
-                  </span>
-                  <span className="measure">{fetchedTime}</span>
-                </div>
-                <p className="hero-narrative">{getHeroNarrative(snapshot, lang)}</p>
-                <div className="hero-actions">
-                  <button
-                    type="button"
-                    className={`btn-primary ${isStorm ? 'is-live' : ''}`}
-                    onClick={() => onChangeMode(isStorm ? 'live' : 'storm')}
-                  >
-                    <Zap size={14} aria-hidden="true" />
-                    <span>{isStorm ? t.v1.impact.backLive : t.v1.impact.tryStorm}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => jumpTo('sun')}
-                  >
-                    <span>{t.v1.scrollNext}</span>
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+          <div className="hero-core">
+            <div className="hero-meta-row">
+              <span className="level-tag" style={{ color: levelColor }} role="status">
+                {t.level[snapshot.overallLevel]}
+              </span>
+              <span className="measure">{fetchedTime}</span>
             </div>
+            <h1 className="hero-title">
+              {isStorm
+                ? lang === 'ja'
+                  ? 'G4 極端な磁気嵐'
+                  : 'G4 극심한 지자기 폭풍'
+                : lang === 'ja'
+                  ? '今日の宇宙天気'
+                  : '오늘의 우주날씨'}
+            </h1>
+            <p className="hero-narrative">{getHeroNarrative(snapshot, lang)}</p>
+            <div className="hero-actions">
+              <button
+                type="button"
+                className={`btn-primary ${isStorm ? 'is-live' : ''}`}
+                onClick={() => onChangeMode(isStorm ? 'live' : 'storm')}
+              >
+                <Zap size={14} aria-hidden="true" />
+                <span>{isStorm ? t.v1.impact.backLive : t.v1.impact.tryStorm}</span>
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => jumpTo('sun')}>
+                <span>{t.v1.scrollNext}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
 
+          <div className="hero-base">
             <div className="hero-telemetry">
               <div className="telemetry-cell">
                 <strong className="telemetry-val measure" style={{ color: levelColor }}>
@@ -265,7 +253,6 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
                 <span className="telemetry-label">{t.v1.heroMetrics.g1}</span>
               </div>
             </div>
-
             <div className="hero-foot">
               <span>{t.v1.cursorHint}</span>
               <span className="measure">{snapshot.sourceStatus}</span>
@@ -275,7 +262,7 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
 
         {/* CHAPTER 1: SUN & SUNSPOTS */}
         <section id="sun" className="j-section align-right">
-          <article className="instrument-sheet ticks">
+          <article className="instrument-sheet">
             <header className="sheet-head">
               <h2 className="chapter-title">{t.v1.sun.title}</h2>
               <p className="chapter-desc">{t.v1.sun.desc}</p>
@@ -327,7 +314,7 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
 
         {/* CHAPTER 2: SOLAR WIND */}
         <section id="wind" className="j-section align-left">
-          <article className="instrument-sheet ticks">
+          <article className="instrument-sheet">
             <header className="sheet-head">
               <h2 className="chapter-title">{t.v1.wind.title}</h2>
               <p className="chapter-desc">{t.v1.wind.desc}</p>
@@ -338,7 +325,7 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
                 <span>{t.v1.wind.speed}</span>
                 <strong
                   className="measure"
-                  style={{ color: isStorm ? 'var(--color-level-severe)' : 'var(--color-accent-2)' }}
+                  style={{ color: isStorm ? 'var(--color-level-severe)' : 'var(--color-accent)' }}
                 >
                   {snapshot.solarWind.bulkSpeed.toFixed(1)}
                 </strong>
@@ -371,7 +358,7 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
 
         {/* CHAPTER 3: MAGNETOSPHERE & JEJU */}
         <section id="earth" className="j-section align-right">
-          <article className="instrument-sheet ticks">
+          <article className="instrument-sheet">
             <header className="sheet-head">
               <h2 className="chapter-title">{t.v1.earth.title}</h2>
               <p className="chapter-desc">{t.v1.earth.desc}</p>
@@ -388,7 +375,6 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
 
             <div className="jeju-section">
               <div className="chart-title">
-                <Activity size={12} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-2px' }} />
                 {t.v1.earth.jejuTitle}
               </div>
               <div className="jeju-total">
@@ -413,7 +399,7 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
 
         {/* CHAPTER 4: EARTH IMPACT & 3-DAY FORECAST */}
         <section id="impact" className="j-section j-impact">
-          <div className="impact-sheet ticks">
+          <div className="impact-sheet">
             <header className="impact-head">
               <div>
                 <h2 className="chapter-title">{t.v1.impact.title}</h2>
@@ -429,14 +415,12 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
                 const color = IMPACT_COLORS[lvl];
                 return (
                   <div key={key} className="sector-cell">
-                    <div className="sector-cell__top">
-                      <Icon size={16} style={{ color }} aria-hidden="true" />
-                      <span className="impact-badge" style={{ color, borderColor: color }}>
-                        {t.impact[lvl]}
-                      </span>
-                    </div>
+                    <Icon size={16} style={{ color }} aria-hidden="true" />
                     <h3>{t.sectors[key].title}</h3>
                     <p>{t.sectors[key].desc}</p>
+                    <span className="impact-badge" style={{ color }}>
+                      {t.impact[lvl]}
+                    </span>
                   </div>
                 );
               })}
@@ -549,8 +533,11 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
           </div>
 
           <footer className="site-footer">
-            <span>{t.v1.footerSource}</span>
-            <span>{t.v1.footerStack}</span>
+            <strong className="site-footer__mast">SOLARIS</strong>
+            <div className="site-footer__lines">
+              <span>{t.v1.footerSource}</span>
+              <span>{t.v1.footerStack}</span>
+            </div>
           </footer>
         </section>
       </main>
