@@ -1,0 +1,29 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: solaris-backend
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:h2:mem:solarisdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+solaris:
+  kasa:
+    base-url: https://spaceweather.kasa.go.kr/api
+    connect-timeout-ms: 5000
+    request-timeout-ms: 8000
+    refresh-interval-ms: 300000
