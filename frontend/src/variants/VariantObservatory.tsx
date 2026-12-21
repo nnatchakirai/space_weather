@@ -3,18 +3,17 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
-  Compass,
   Eye,
   MapPin,
-  Plane,
-  Radio,
-  Satellite,
   Sun,
   Wind,
-  Zap,
 } from 'lucide-react';
-import { DualBarChart } from '../components/Charts';
-import { IMPACT_COLORS, LEVEL_COLORS, formatZoneTime, translations } from '../i18n/translations';
+import { ForecastProbBars } from '../components/ForecastProbBars';
+import { KpSeries } from '../components/KpSeries';
+import { SectorImpactList } from '../components/SectorImpactList';
+import { SimBanner } from '../components/SimBanner';
+import { TelemetryBar } from '../components/TelemetryBar';
+import { LEVEL_COLORS, translations } from '../i18n/translations';
 import type { Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
 import { ObservatoryScene, type CameraPreset, type TooltipInfo } from './ObservatoryScene';
 
@@ -30,14 +29,6 @@ const PRESET_LIST: { id: CameraPreset; icon: typeof Eye }[] = [
   { id: 'earth', icon: Activity },
   { id: 'jeju', icon: MapPin },
 ];
-
-const SECTOR_ICONS = {
-  satellite: Satellite,
-  aviation: Plane,
-  navigation: Compass,
-  power: Zap,
-  broadcast: Radio,
-} as const;
 
 export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) {
   const t = translations[lang];
@@ -64,13 +55,6 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
 
   const isStorm = snapshot.mode === 'STORM';
   const levelColor = LEVEL_COLORS[snapshot.overallLevel];
-  const day1 = snapshot.probabilities.days[0];
-  const kpItems = snapshot.geomagnetic.recentSeries.map((pt) => ({
-    label: pt.time.slice(11, 13) + 'h',
-    a: pt.kp,
-    b: pt.kk,
-  }));
-  const fetchedTime = formatZoneTime(snapshot.fetchedAt, 'KST');
 
   return (
     <main id="main-content" className={`observatory-root ${isStorm ? 'is-storm' : ''}`}>
@@ -83,12 +67,7 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
         />
       </div>
 
-      {isStorm && (
-        <div className="sim-banner" role="status">
-          <Zap size={13} aria-hidden="true" />
-          <span>{t.v2.simBanner}</span>
-        </div>
-      )}
+      {isStorm && <SimBanner lang={lang} />}
 
       {/* Left Camera Preset Dock */}
       <aside className="cam-dock" aria-label={t.v2.missionTitle}>
@@ -140,92 +119,24 @@ export function VariantObservatory({ snapshot, lang }: VariantObservatoryProps) 
 
             <div className="ins-block">
               <div className="ins-label">{t.v2.seriesLabel}</div>
-              <DualBarChart
-                items={kpItems}
-                colorA={isStorm ? 'var(--color-level-severe)' : 'var(--color-accent)'}
-                colorB="var(--color-accent-2)"
-              />
+              <KpSeries series={snapshot.geomagnetic.recentSeries} isStorm={isStorm} labelStyle="hour" />
             </div>
 
             <div className="ins-block">
               <div className="ins-label">{t.v2.probLabel}</div>
-              <div className="ins-prob-grid">
-                {snapshot.probabilities.days.map((d) => (
-                  <div key={d.dayOffset} className="ins-prob-cell">
-                    <span className="measure">D+{d.dayOffset}</span>
-                    <strong
-                      className="measure"
-                      style={{ color: d.g1 >= 50 ? 'var(--color-level-severe)' : 'var(--color-accent)' }}
-                    >
-                      G1 {d.g1}%
-                    </strong>
-                    <small className="measure">R1 {d.r1}% / S1 {d.s1}%</small>
-                  </div>
-                ))}
-              </div>
+              <ForecastProbBars days={snapshot.probabilities.days} lang={lang} variant="compact" />
             </div>
 
             <div className="ins-block">
               <div className="ins-label">{t.v2.impactLabel}</div>
-              <div className="ins-sectors">
-                {(['satellite', 'aviation', 'navigation', 'power', 'broadcast'] as const).map((key) => {
-                  const Icon = SECTOR_ICONS[key];
-                  const lvl = snapshot.sectorImpacts[key] ?? 'LOW';
-                  const color = IMPACT_COLORS[lvl];
-                  return (
-                    <div key={key} className="ins-sector-row">
-                      <span className="ins-sector-name">
-                        <Icon size={12} style={{ color }} aria-hidden="true" />
-                        <span>{t.sectors[key].title}</span>
-                      </span>
-                      <b style={{ color }}>{t.impact[lvl]}</b>
-                    </div>
-                  );
-                })}
-              </div>
+              <SectorImpactList impacts={snapshot.sectorImpacts} lang={lang} variant="compact" />
             </div>
           </div>
         )}
       </aside>
 
       {/* Bottom Telemetry Bar */}
-      <footer className="telemetry-bar">
-        <div className="tel-item">
-          <span>{t.v2.windLabel}</span>
-          <strong
-            className="measure"
-            style={{ color: isStorm ? 'var(--color-level-severe)' : 'var(--color-accent)' }}
-          >
-            {snapshot.solarWind.bulkSpeed.toFixed(1)} km/s
-          </strong>
-          <small className="measure">{snapshot.solarWind.protonDensity.toFixed(1)} p/cm³</small>
-        </div>
-        <div className="tel-item">
-          <span>{t.v2.jejuLabel}</span>
-          <strong className="measure">{snapshot.jejuMagnetism.totalF.toFixed(1)} nT</strong>
-          <small className="measure">
-            Hx {snapshot.jejuMagnetism.hx.toFixed(0)} / Hy {snapshot.jejuMagnetism.hy.toFixed(0)} / Hz{' '}
-            {snapshot.jejuMagnetism.hz.toFixed(0)}
-          </small>
-        </div>
-        <div className="tel-item">
-          <span>D+1 G1 / R1</span>
-          <strong
-            className="measure"
-            style={{ color: (day1?.g1 ?? 0) >= 50 ? 'var(--color-level-severe)' : 'var(--color-accent)' }}
-          >
-            {day1?.g1 ?? 0}% / {day1?.r1 ?? 0}%
-          </strong>
-          <small className="measure">
-            {lang === 'ja' ? `黒点 ${snapshot.sunspots.length}` : `활성 흑점 ${snapshot.sunspots.length}`}
-          </small>
-        </div>
-        <div className="tel-item">
-          <span>{snapshot.sourceStatus}</span>
-          <strong className="measure">{fetchedTime}</strong>
-          <small className="measure">33.49°N 126.53°E</small>
-        </div>
-      </footer>
+      <TelemetryBar snapshot={snapshot} lang={lang} />
 
       {/* 3D Hover Tooltip */}
       {tooltip && (

@@ -4,16 +4,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import {
   ChevronDown,
-  Compass,
-  Plane,
-  Radio,
-  Satellite,
   Sun,
   Zap,
 } from 'lucide-react';
-import { DualBarChart, Sparkline } from '../components/Charts';
+import { Sparkline } from '../components/Charts';
+import { ForecastProbBars } from '../components/ForecastProbBars';
+import { KpSeries } from '../components/KpSeries';
+import { SectorImpactList } from '../components/SectorImpactList';
 import {
-  IMPACT_COLORS,
   LEVEL_COLORS,
   formatZoneTime,
   getHeroNarrative,
@@ -29,14 +27,6 @@ interface VariantJourneyProps {
   lang: Lang;
   onChangeMode: (m: ViewMode) => void;
 }
-
-const SECTOR_ICONS = {
-  satellite: Satellite,
-  aviation: Plane,
-  navigation: Compass,
-  power: Zap,
-  broadcast: Radio,
-} as const;
 
 function formatSpotText(text: string, lang: Lang): string {
   if (lang !== 'ja') return text;
@@ -134,11 +124,6 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
   const levelColor = LEVEL_COLORS[snapshot.overallLevel];
   const isStorm = snapshot.mode === 'STORM';
   const day1Prob = snapshot.probabilities.days[0];
-  const kpItems = snapshot.geomagnetic.recentSeries.map((pt) => ({
-    label: pt.time.slice(11, 16) || pt.time,
-    a: pt.kp,
-    b: pt.kk,
-  }));
   const windSpeeds = snapshot.solarWind.trend.map((pt) => pt.speed);
   const magValues = snapshot.jejuMagnetism.trend.map((pt) => pt.totalF);
   const fetchedTime = formatZoneTime(snapshot.fetchedAt, 'KST');
@@ -366,11 +351,7 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
 
             <div className="chart-section">
               <div className="chart-title">{t.v1.earth.kpChartTitle}</div>
-              <DualBarChart
-                items={kpItems}
-                colorA={isStorm ? 'var(--color-level-severe)' : 'var(--color-accent)'}
-                colorB="var(--color-accent-2)"
-              />
+              <KpSeries series={snapshot.geomagnetic.recentSeries} isStorm={isStorm} />
             </div>
 
             <div className="jeju-section">
@@ -408,93 +389,12 @@ export function VariantJourney({ snapshot, lang, onChangeMode }: VariantJourneyP
               <span className="micro-hint measure">{forecastTime}</span>
             </header>
 
-            <div className="sector-ledger">
-              {(['satellite', 'aviation', 'navigation', 'power', 'broadcast'] as const).map((key) => {
-                const Icon = SECTOR_ICONS[key];
-                const lvl = snapshot.sectorImpacts[key] ?? 'LOW';
-                const color = IMPACT_COLORS[lvl];
-                return (
-                  <div key={key} className="sector-cell">
-                    <Icon size={16} style={{ color }} aria-hidden="true" />
-                    <h3>{t.sectors[key].title}</h3>
-                    <p>{t.sectors[key].desc}</p>
-                    <span className="impact-badge" style={{ color }}>
-                      {t.impact[lvl]}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
+            <SectorImpactList impacts={snapshot.sectorImpacts} lang={lang} />
 
             <div className="impact-bottom">
               <div>
                 <div className="chart-title">{t.v1.impact.probTitle}</div>
-                <div className="prob-days">
-                  {snapshot.probabilities.days.map((d) => {
-                    const dayLabel =
-                      d.dayOffset === 1
-                        ? t.v1.impact.day1
-                        : d.dayOffset === 2
-                          ? t.v1.impact.day2
-                          : t.v1.impact.day3;
-                    return (
-                      <div key={d.dayOffset} className="prob-day-row">
-                        <span className="prob-day-name">{dayLabel}</span>
-                        <div className="prob-bars">
-                          <div className="pbar">
-                            <span>{t.v1.impact.probLegend.g1}</span>
-                            <div className="pbar-track">
-                              <i
-                                style={{
-                                  transform: `scaleX(${Math.max(0, Math.min(1, d.g1 / 100))})`,
-                                  background:
-                                    d.g1 >= 50 ? 'var(--color-level-severe)' : 'var(--color-accent-2)',
-                                }}
-                              />
-                            </div>
-                            <b className="measure">{d.g1}%</b>
-                          </div>
-                          <div className="pbar">
-                            <span>{t.v1.impact.probLegend.g2}</span>
-                            <div className="pbar-track">
-                              <i
-                                style={{
-                                  transform: `scaleX(${Math.max(0, Math.min(1, d.g2 / 100))})`,
-                                  background: 'var(--color-accent)',
-                                }}
-                              />
-                            </div>
-                            <b className="measure">{d.g2}%</b>
-                          </div>
-                          <div className="pbar">
-                            <span>{t.v1.impact.probLegend.r1}</span>
-                            <div className="pbar-track">
-                              <i
-                                style={{
-                                  transform: `scaleX(${Math.max(0, Math.min(1, d.r1 / 100))})`,
-                                  background: 'var(--color-level-watch)',
-                                }}
-                              />
-                            </div>
-                            <b className="measure">{d.r1}%</b>
-                          </div>
-                          <div className="pbar">
-                            <span>{t.v1.impact.probLegend.s1}</span>
-                            <div className="pbar-track">
-                              <i
-                                style={{
-                                  transform: `scaleX(${Math.max(0, Math.min(1, d.s1 / 100))})`,
-                                  background: 'var(--color-accent-2)',
-                                }}
-                              />
-                            </div>
-                            <b className="measure">{d.s1}%</b>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <ForecastProbBars days={snapshot.probabilities.days} lang={lang} />
               </div>
 
               <div className="summary-col">
