@@ -1,5 +1,5 @@
 import { ChevronDown, Zap } from 'lucide-react';
-import { LEVEL_COLORS, formatZoneTime, getHeroNarrative, translations } from '../../i18n/translations';
+import { LEVEL_COLORS, formatKst, getHeroNarrative, translations } from '../../i18n/translations';
 import type { ChapterProps } from './types';
 
 export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterProps) {
@@ -7,27 +7,15 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
   const levelColor = LEVEL_COLORS[snapshot.overallLevel];
   const isStorm = snapshot.mode === 'STORM';
   const day1Prob = snapshot.probabilities.days[0];
-  const fetchedTime = formatZoneTime(snapshot.fetchedAt, 'KST');
+  const fetchedTime = formatKst(snapshot.fetchedAt);
 
   return (
     <section id="hero" className="j-section j-hero">
       <div className="hero-core">
-        <div className="hero-meta-row">
-          <span className="level-tag" style={{ color: levelColor }} role="status">
-            {t.level[snapshot.overallLevel]}
-          </span>
-          <span className="measure">{fetchedTime}</span>
+        <div className="hero-words">
+          <h1 className="hero-title">{isStorm ? t.v1.heroTitle.storm : t.v1.heroTitle[snapshot.overallLevel]}</h1>
+          <p className="hero-narrative" role="status">{getHeroNarrative(snapshot, lang)}</p>
         </div>
-        <h1 className="hero-title">
-          {isStorm
-            ? lang === 'ja'
-              ? 'G4 極端な磁気嵐'
-              : 'G4 극심한 지자기 폭풍'
-            : lang === 'ja'
-              ? '太陽から地球まで、今日の宇宙天気'
-              : '태양에서 지구까지, 오늘의 우주날씨'}
-        </h1>
-        <p className="hero-narrative">{getHeroNarrative(snapshot, lang)}</p>
         <div className="hero-actions">
           <button
             type="button"
@@ -46,6 +34,14 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
 
       <div className="hero-base">
         <div className="hero-telemetry">
+          {/* in the order the wind travels: space, the Earth, Korea, then the forecast */}
+          <div className="telemetry-cell">
+            <strong className="telemetry-val measure">
+              {snapshot.solarWind.bulkSpeed.toFixed(0)}
+              <span className="telemetry-unit">km/s</span>
+            </strong>
+            <span className="telemetry-label">{t.v1.heroMetrics.wind}</span>
+          </div>
           <div className="telemetry-cell">
             <strong className="telemetry-val measure" style={{ color: levelColor }}>
               {snapshot.geomagnetic.kpCurrent.toFixed(1)}
@@ -62,13 +58,6 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
           </div>
           <div className="telemetry-cell">
             <strong className="telemetry-val measure">
-              {snapshot.solarWind.bulkSpeed.toFixed(0)}
-              <span className="telemetry-unit">km/s</span>
-            </strong>
-            <span className="telemetry-label">{t.v1.heroMetrics.wind}</span>
-          </div>
-          <div className="telemetry-cell">
-            <strong className="telemetry-val measure">
               {day1Prob?.g1 ?? 0}
               <span className="telemetry-unit">%</span>
             </strong>
@@ -77,7 +66,7 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
         </div>
         <div className="hero-foot">
           <span>{t.v1.cursorHint}</span>
-          <span className="measure">{snapshot.sourceStatus}</span>
+          <span className="measure">{fetchedTime} {t.v1.asOf}</span>
         </div>
       </div>
     </section>

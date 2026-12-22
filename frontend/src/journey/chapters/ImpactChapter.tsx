@@ -1,13 +1,13 @@
 import { Zap } from 'lucide-react';
 import { ForecastProbBars } from '../../components/ForecastProbBars';
 import { SectorImpactList } from '../../components/SectorImpactList';
-import { formatZoneTime, getHeroNarrative, translations } from '../../i18n/translations';
+import { formatKst, getHeroNarrative, translations } from '../../i18n/translations';
 import type { ChapterProps } from './types';
 
 export function ImpactChapter({ snapshot, lang, onChangeMode }: ChapterProps) {
   const t = translations[lang];
   const isStorm = snapshot.mode === 'STORM';
-  const forecastTime = formatZoneTime(snapshot.probabilities.updatedAt, 'KST');
+  const forecastTime = formatKst(snapshot.probabilities.updatedAt);
 
   return (
     <section id="impact" className="j-section j-impact">
@@ -67,6 +67,7 @@ export function ImpactChapter({ snapshot, lang, onChangeMode }: ChapterProps) {
         <strong className="site-footer__mast">SOLARIS</strong>
         <div className="site-footer__lines">
           <span>{t.v1.footerSource}</span>
+          <span>{t.v1.footerImagery}</span>
           <span>{t.v1.footerStack}</span>
         </div>
       </footer>

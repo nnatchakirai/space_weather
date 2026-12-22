@@ -1,4 +1,4 @@
-import { formatZoneTime, translations } from '../i18n/translations';
+import { formatKst, translations } from '../i18n/translations';
 import type { Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
 
 interface TelemetryBarProps {
@@ -11,7 +11,7 @@ export function TelemetryBar({ snapshot, lang }: TelemetryBarProps) {
   const isStorm = snapshot.mode === 'STORM';
   const day1 = snapshot.probabilities.days[0];
   const g1Hot = (day1?.g1 ?? 0) >= 50;
-  const fetchedTime = formatZoneTime(snapshot.fetchedAt, 'KST');
+  const fetchedTime = formatKst(snapshot.fetchedAt);
   const { hx, hy, hz, totalF } = snapshot.jejuMagnetism;
 
   return (

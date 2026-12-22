@@ -1,3 +1,4 @@
+import { formatKstClock } from '../i18n/translations';
 import type { KpPoint } from '../types/spaceWeather';
 import { DualBarChart } from './Charts';
 
@@ -10,7 +11,7 @@ interface KpSeriesProps {
 
 export function KpSeries({ series, isStorm, labelStyle = 'hhmm' }: KpSeriesProps) {
   const items = series.map((pt) => ({
-    label: labelStyle === 'hour' ? pt.time.slice(11, 13) + 'h' : pt.time.slice(11, 16) || pt.time,
+    label: labelStyle === 'hour' ? formatKstClock(pt.time).slice(0, 2) + 'h' : formatKstClock(pt.time),
     a: pt.kp,
     b: pt.kk,
   }));

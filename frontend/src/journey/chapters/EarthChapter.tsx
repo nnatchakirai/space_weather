@@ -1,13 +1,13 @@
 import { Sparkline } from '../../components/Charts';
 import { KpSeries } from '../../components/KpSeries';
-import { formatZoneTime, translations } from '../../i18n/translations';
+import { formatKst, translations } from '../../i18n/translations';
 import type { ChapterProps } from './types';
 
 export function EarthChapter({ snapshot, lang }: ChapterProps) {
   const t = translations[lang];
   const isStorm = snapshot.mode === 'STORM';
   const magValues = snapshot.jejuMagnetism.trend.map((pt) => pt.totalF);
-  const jejuTime = formatZoneTime(snapshot.jejuMagnetism.observedAt, 'KST');
+  const jejuTime = formatKst(snapshot.jejuMagnetism.observedAt);
 
   return (
     <section id="earth" className="j-section align-right">

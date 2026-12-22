@@ -1,25 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {
   createAtmosphereMaterial,
   MAX_SUNSPOTS,
   createAuroraCurtainMaterial,
+  createCloudMaterial,
   createCoronaMaterial,
   createEarthMaterial,
-  createMagnetosphereLineMaterial,
   createSunPhotosphereMaterial,
 } from '../graphics/shaders';
-import { createHighResEarthTextures } from '../graphics/worldGeo';
+import { createSky } from '../graphics/sky';
+import { loadSpaceMaps } from '../graphics/spaceAssets';
 import { translations } from '../i18n/translations';
 import type { Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
+import { createBodyLabels } from './bodyLabels';
+import { type CameraPreset, createCameraRig } from './cameraRig';
+import { createCoronalLoops } from './coronalLoops';
+import { createFieldLines, createMagnetopause } from './magnetosphere';
+import {
+  ACE_POS,
+  EARTH_MODEL_RADIUS,
+  EARTH_POS,
+  EARTH_RADIUS,
+  EARTH_SCALE,
+  GEO_ORBIT,
+  magnetopauseScale,
+  NPP_ORBIT,
+  SUN_MODEL_RADIUS,
+  SUN_POS,
+  SUN_RADIUS,
+  SUN_SCALE,
+} from './scale';
+import { createSolarWind } from './solarWind';
+import { createSpacecraftLoader, type SpacecraftId } from './spacecraft';
 
-export type CameraPreset = 'overview' | 'sun' | 'wind' | 'earth' | 'jeju';
+export type { CameraPreset };
 
 export interface TooltipInfo {
   title: string;
@@ -43,19 +64,8 @@ interface ObservatorySceneProps {
   onUnavailable?: () => void;
 }
 
-function createGlowTexture(inner: string, mid: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(128, 128, 4, 128, 128, 128);
-  grad.addColorStop(0, inner);
-  grad.addColorStop(0.35, mid);
-  grad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 256);
-  return new THREE.CanvasTexture(canvas);
-}
+/** How far out the corona is drawn, in solar radii. */
+const CORONA_EXTENT = 3.2;
 
 /**
  * Angular radius for a drawn sunspot. KASA gives the area change as "증가(150→320)" in millionths of a
@@ -78,15 +88,6 @@ function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vec
   );
 }
 
-const PRESET_POS: Record<CameraPreset, { target: [number, number, number]; pos: [number, number, number] }> = {
-  overview: { target: [1.2, 0, 0], pos: [5.5, 6.8, 30.5] },
-  // seen from between the Sun and the Earth, so the Earth-facing disc and its spots are in view
-  sun: { target: [-10.5, 0.3, -5.6], pos: [3.2, 3.0, 3.4] },
-  wind: { target: [-1.2, 0, 0], pos: [0.4, 2.8, 17.5] },
-  earth: { target: [8.5, 0, 0], pos: [14.2, 3.2, 9.8] },
-  jeju: { target: [8.5, 0.9, 0], pos: [14.5, 3.8, 4.4] },
-};
-
 export function ObservatoryScene({
   snapshot,
   preset,
@@ -104,12 +105,14 @@ export function ObservatoryScene({
   const flyToRef = useRef<((p: CameraPreset) => void) | null>(null);
   const setInteractiveRef = useRef<((on: boolean) => void) | null>(null);
   const interactiveRef = useRef(interactive);
+  const presetRef = useRef(preset);
   const unavailableRef = useRef(onUnavailable);
 
   snapshotRef.current = snapshot;
   langRef.current = lang;
   tooltipRef.current = onTooltip;
   interactiveRef.current = interactive;
+  presetRef.current = preset;
   unavailableRef.current = onUnavailable;
 
   useEffect(() => {
@@ -137,37 +140,29 @@ export function ObservatoryScene({
     const height = container.clientHeight || window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
-    renderer.setClearColor(0x01030c, 1);
+    renderer.setClearColor(0x000000, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.02;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x01030c, 0.0085);
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
-    camera.position.set(...PRESET_POS.overview.pos);
 
     // Official Three.js OrbitControls
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 5.5;
-    controls.maxDistance = 46;
-    controls.target.set(...PRESET_POS.overview.target);
-    controls.update();
+    const rig = createCameraRig(camera, controls);
+    rig.resize(width, height);
+    rig.cut('overview');
 
-    // GSAP Camera Fly-To cancelled if user drags
-    let camTweenPos: gsap.core.Tween | null = null;
-    let camTweenTarget: gsap.core.Tween | null = null;
-    const cancelFlyTo = () => {
-      camTweenPos?.kill();
-      camTweenTarget?.kill();
-    };
-    controls.addEventListener('start', cancelFlyTo);
+    // a drag takes over from a flight in progress
+    controls.addEventListener('start', rig.cancel);
 
     const setInteractive = (on: boolean) => {
       controls.enabled = on;
+      rig.setCentred(on);
       // let wheel and touch fall through to the page while the story drives the camera
       renderer.domElement.style.pointerEvents = on ? 'auto' : 'none';
       renderer.domElement.style.touchAction = on ? 'none' : 'auto';
@@ -175,24 +170,8 @@ export function ObservatoryScene({
     setInteractive(interactiveRef.current);
     setInteractiveRef.current = setInteractive;
 
-    flyToRef.current = (p: CameraPreset) => {
-      const cfg = PRESET_POS[p];
-      cancelFlyTo();
-      camTweenPos = gsap.to(camera.position, {
-        x: cfg.pos[0],
-        y: cfg.pos[1],
-        z: cfg.pos[2],
-        duration: 1.25,
-        ease: 'power3.inOut',
-      });
-      camTweenTarget = gsap.to(controls.target, {
-        x: cfg.target[0],
-        y: cfg.target[1],
-        z: cfg.target[2],
-        duration: 1.25,
-        ease: 'power3.inOut',
-      });
-    };
+    flyToRef.current = rig.flyTo;
+    if (presetRef.current !== 'overview') rig.flyTo(presetRef.current);
 
     // Official Three.js EffectComposer + UnrealBloomPass + OutputPass (restrained physical bloom)
     const composer = new EffectComposer(renderer);
@@ -203,80 +182,35 @@ export function ObservatoryScene({
     composer.addPass(bloomPass);
     composer.addPass(outputPass);
 
-    // Lighting
-    scene.add(new THREE.AmbientLight(0x6d6a64, 0.92));
-    const sunLight = new THREE.PointLight(0xf6c58b, 56, 95, 1.2);
-    sunLight.position.set(-10.5, 0, 0);
+    // Lighting: sunlight arrives from the Sun's direction, everything else is a faint fill
+    scene.add(new THREE.AmbientLight(0x6d7480, 0.35));
+    const sunLight = new THREE.DirectionalLight(0xfff0dc, 3.4);
+    sunLight.position.copy(SUN_POS);
     scene.add(sunLight);
-    const rimLight = new THREE.DirectionalLight(0x7ab8ee, 0.8);
-    rimLight.position.set(16, 12, -10);
-    scene.add(rimLight);
 
-    // Deep Starfield
-    const starGeo = new THREE.BufferGeometry();
-    const starCount = 1500;
-    const starPos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const r = 52 + Math.random() * 72;
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      starPos[i * 3 + 1] = r * Math.cos(phi);
-      starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-    }
-    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    const starMat = new THREE.PointsMaterial({ color: 0xe6dfd5, size: 0.24, transparent: true, opacity: 0.78 });
-    scene.add(new THREE.Points(starGeo, starMat));
+    const sky = createSky(renderer.getPixelRatio());
+    scene.add(sky.group);
 
     const interactables: THREE.Object3D[] = [];
 
     // --- SUN GROUP (GLSL 3D Simplex Noise Photosphere + TubeGeometry Flares) ---
     const sunGroup = new THREE.Group();
-    sunGroup.position.set(-10.5, 0, 0);
+    sunGroup.position.copy(SUN_POS);
+    sunGroup.scale.setScalar(SUN_SCALE);
     scene.add(sunGroup);
 
     const sunShaderMat = createSunPhotosphereMaterial();
-    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4, 64, 64), sunShaderMat);
+    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4, 128, 96), sunShaderMat);
     sunMesh.userData = { kind: 'sun' };
     sunGroup.add(sunMesh);
     interactables.push(sunMesh);
 
-    const coronaMat = createCoronaMaterial(3.4, 8.6);
-    const corona = new THREE.Mesh(new THREE.SphereGeometry(8.6, 48, 48), coronaMat);
+    const coronaMat = createCoronaMaterial(SUN_RADIUS, SUN_RADIUS * CORONA_EXTENT);
+    const corona = new THREE.Mesh(new THREE.SphereGeometry(SUN_MODEL_RADIUS * CORONA_EXTENT, 64, 48), coronaMat);
     sunGroup.add(corona);
 
-    const sunGlowTex = createGlowTexture('rgba(248, 206, 146, 0.75)', 'rgba(240, 140, 56, 0.22)');
-    const sunGlowMat = new THREE.SpriteMaterial({
-      map: sunGlowTex,
-      color: 0xf08c38,
-      transparent: true,
-      opacity: 0.12,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const sunGlow = new THREE.Sprite(sunGlowMat);
-    sunGlow.scale.set(14.5, 14.5, 1);
-    sunGroup.add(sunGlow);
-
-    // 3D Solar prominence magnetic loops (TubeGeometry)
-    const flareGroup = new THREE.Group();
-    sunGroup.add(flareGroup);
-    const flareMat = new THREE.MeshBasicMaterial({
-      color: 0xf08c38,
-      transparent: true,
-      opacity: 0.3,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    for (let i = 0; i < 4; i++) {
-      const ang = (i / 4) * Math.PI * 2 + 0.4;
-      const p1 = new THREE.Vector3(Math.cos(ang - 0.2) * 3.3, Math.sin(ang - 0.2) * 3.3, 0.4 * Math.sin(i * 2));
-      const pMid = new THREE.Vector3(Math.cos(ang) * 4.55, Math.sin(ang) * 4.55, 0.9 * Math.cos(i * 2));
-      const p2 = new THREE.Vector3(Math.cos(ang + 0.2) * 3.3, Math.sin(ang + 0.2) * 3.3, -0.3 * Math.sin(i));
-      const curve = new THREE.QuadraticBezierCurve3(p1, pMid, p2);
-      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.03, 6, false), flareMat);
-      flareGroup.add(tube);
-    }
+    const loops = createCoronalLoops();
+    sunGroup.add(loops.group);
 
     // Sunspot markers group
     const spotGroup = new THREE.Group();
@@ -312,49 +246,26 @@ export function ObservatoryScene({
         interactables.push(marker);
       });
       sunShaderMat.uniforms.uSpotCount.value = list.length;
+      loops.rebuild(spots.slice(0, list.length));
     };
     rebuildSunspots(snapshotRef.current);
 
-    // --- SOLAR WIND PARTICLES (Soft radial glow texture) ---
-    const windCount = 1350;
-    const windGeo = new THREE.BufferGeometry();
-    const windPos = new Float32Array(windCount * 3);
-    const windMeta = new Float32Array(windCount * 3);
-    for (let i = 0; i < windCount; i++) {
-      windPos[i * 3] = -7 + Math.random() * 22;
-      windPos[i * 3 + 1] = (Math.random() - 0.5) * 6.5;
-      windPos[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
-      windMeta[i * 3] = 0.65 + Math.random() * 0.9;
-      windMeta[i * 3 + 1] = (Math.random() - 0.5) * 6.5;
-      windMeta[i * 3 + 2] = (Math.random() - 0.5) * 6.5;
-    }
-    windGeo.setAttribute('position', new THREE.BufferAttribute(windPos, 3));
-    const particleTex = createGlowTexture('rgba(255,255,255,1)', 'rgba(180,235,255,0.45)');
-    const windMat = new THREE.PointsMaterial({
-      map: particleTex,
-      color: 0x7ab8ee,
-      size: 0.25,
-      transparent: true,
-      opacity: 0.78,
-      alphaTest: 0.01,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    scene.add(new THREE.Points(windGeo, windMat));
+    const wind = createSolarWind(renderer.getPixelRatio());
+    scene.add(wind.group);
 
-    // --- EARTH GROUP (d3-geo + world-atlas 2048px + Bump + Clouds + GLSL Fresnel + Volumetric Aurora) ---
+    // --- EARTH GROUP (NASA Blue/Black Marble + real clouds + GLSL Fresnel + Volumetric Aurora) ---
     const earthGroup = new THREE.Group();
-    earthGroup.position.set(8.5, 0, 0);
+    earthGroup.position.copy(EARTH_POS);
+    earthGroup.scale.setScalar(EARTH_SCALE);
     scene.add(earthGroup);
 
-    const earthTextures = createHighResEarthTextures();
     const earthSpinner = new THREE.Group();
     earthGroup.add(earthSpinner);
 
-    const earthMat = createEarthMaterial(earthTextures.albedoMap, earthTextures.bumpMap);
+    const earthMat = createEarthMaterial();
     earthMat.uniforms.uSunPos.value.copy(sunGroup.position);
     const earthMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(2.15, 64, 64),
+      new THREE.SphereGeometry(2.15, 128, 96),
       earthMat
     );
     earthMesh.userData = { kind: 'earth' };
@@ -362,42 +273,58 @@ export function ObservatoryScene({
     interactables.push(earthMesh);
 
     // Rotating 3D Cloud Sphere
-    const cloudMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(2.19, 48, 48),
-      new THREE.MeshStandardMaterial({
-        map: earthTextures.cloudMap,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false,
-      })
-    );
+    const cloudMat = createCloudMaterial();
+    cloudMat.uniforms.uSunPos.value.copy(sunGroup.position);
+    const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(2.172, 128, 96), cloudMat);
     earthGroup.add(cloudMesh);
+
+    const spaceMaps = loadSpaceMaps(
+      [
+        { uniforms: [earthMat.uniforms.uDay], file: 'earth-day.webp', flat: [18, 38, 66], srgb: true },
+        { uniforms: [earthMat.uniforms.uNight], file: 'earth-night.webp', flat: [0, 0, 0], srgb: true },
+        { uniforms: [earthMat.uniforms.uNormal], file: 'earth-normal.webp', flat: [128, 128, 255] },
+        { uniforms: [earthMat.uniforms.uWater], file: 'earth-water.webp', flat: [0, 0, 0] },
+        { uniforms: [earthMat.uniforms.uClouds, cloudMat.uniforms.uClouds], file: 'earth-clouds.webp', flat: [0, 0, 0] },
+        { uniforms: [sunShaderMat.uniforms.uSurface], file: 'sun-surface.webp', flat: [128, 128, 128] },
+      ],
+      Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    );
 
     // GLSL Fresnel Rayleigh Atmosphere Limb
     const atmoMat = createAtmosphereMaterial();
-    const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(2.38, 48, 48), atmoMat);
+    atmoMat.uniforms.uSunPos.value.copy(sunGroup.position);
+    const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(2.36, 96, 64), atmoMat);
     earthGroup.add(atmoMesh);
 
     // Jeju Observatory Pin (33.49°N, 126.53°E) in solar orange
-    const jejuPos = latLonToVec3(33.49, 126.53, 2.25);
+    const jejuPos = latLonToVec3(33.49, 126.53, 2.18);
     const jejuPin = new THREE.Mesh(
-      new THREE.SphereGeometry(0.14, 16, 16),
+      new THREE.SphereGeometry(0.035, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xf08c38 })
     );
     jejuPin.position.copy(jejuPos);
-    jejuPin.userData = { kind: 'jeju' };
     earthSpinner.add(jejuPin);
-    interactables.push(jejuPin);
+    // the pin is true to the island's place but tiny, so hovering gets a roomier target
+    const jejuHit = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    jejuHit.position.copy(jejuPos);
+    jejuHit.userData = { kind: 'jeju' };
+    earthSpinner.add(jejuHit);
+    interactables.push(jejuHit);
 
     const jejuHalo = new THREE.Mesh(
-      new THREE.RingGeometry(0.19, 0.31, 4),
+      new THREE.RingGeometry(0.075, 0.092, 48),
       new THREE.MeshBasicMaterial({ color: 0xf08c38, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
     );
     jejuHalo.position.copy(jejuPos.clone().multiplyScalar(1.015));
     jejuHalo.lookAt(jejuPos.clone().multiplyScalar(2));
     earthSpinner.add(jejuHalo);
 
-    earthSpinner.rotation.y = 2.65;
+    // opens with East Asia in daylight, facing the viewer
+    earthSpinner.rotation.y = 1.7;
+    cloudMesh.rotation.y = 1.7;
 
     // Volumetric Polar Aurora Curtains (GLSL CylinderGeometry)
     const auroraMat = createAuroraCurtainMaterial();
@@ -409,74 +336,60 @@ export function ObservatoryScene({
     southAurora.position.y = -2.08;
     earthGroup.add(southAurora);
 
-    // Animated GLSL Magnetosphere Dipole Field Lines
-    const fieldGroup = new THREE.Group();
-    earthGroup.add(fieldGroup);
-    const fieldLineMat = createMagnetosphereLineMaterial();
-    const numMeridians = 14;
-    for (let m = 0; m < numMeridians; m++) {
-      const phi = (m / numMeridians) * Math.PI * 2;
-      const pts: THREE.Vector3[] = [];
-      const progressArr: number[] = [];
-      const segs = 48;
-      for (let i = 0; i <= segs; i++) {
-        const t = i / segs;
-        const theta = t * Math.PI;
-        const r = 4.2 * Math.sin(theta) * Math.sin(theta) + 1.25;
-        const xBase = r * Math.sin(theta) * Math.cos(phi);
-        const zBase = r * Math.sin(theta) * Math.sin(phi);
-        const y = r * Math.cos(theta);
-        const x = xBase < 0 ? xBase * 0.72 : xBase * 1.18;
-        pts.push(new THREE.Vector3(x, y, zBase));
-        progressArr.push(t);
-      }
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-      lineGeo.setAttribute('aProgress', new THREE.Float32BufferAttribute(progressArr, 1));
-      fieldGroup.add(new THREE.Line(lineGeo, fieldLineMat));
-    }
-
-    // Hoverable Bow Shock Shield Dome
-    const shieldMat = new THREE.MeshBasicMaterial({
-      color: 0x7ab8ee,
-      transparent: true,
-      opacity: 0.05,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const shieldMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(3.55, 32, 24, Math.PI * 0.5, Math.PI, 0, Math.PI),
-      shieldMat
-    );
-    shieldMesh.rotation.z = Math.PI * 0.5;
-    shieldMesh.scale.set(0.85, 1.0, 1.0);
+    const { group: fieldGroup, material: fieldLineMat } = createFieldLines();
+    const { mesh: shieldMesh, material: shieldMat } = createMagnetopause();
     shieldMesh.userData = { kind: 'shield' };
-    earthGroup.add(shieldMesh);
+    earthGroup.add(fieldGroup, shieldMesh);
     interactables.push(shieldMesh);
 
-    // 2 Orbiting Satellites
-    const satMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
-    const panelMat = new THREE.MeshBasicMaterial({ color: 0x7ab8ee });
-    const makeSatellite = (name: string) => {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.14), satMat);
-      body.userData = { kind: 'satellite', name };
-      g.add(body);
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.16), panelMat);
-      g.add(wing);
-      interactables.push(body);
-      return g;
-    };
-    const sat1 = makeSatellite('GEO-SAT-1');
-    const sat2 = makeSatellite('LEO-COM-2');
-    earthGroup.add(sat1, sat2);
+    // --- SPACECRAFT (NASA 3D Resources models) ---
+    // soft studio reflections, so metal and foil read as metal in an otherwise empty scene
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    const envMap = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
+    scene.environment = envMap;
+    scene.environmentIntensity = 0.35;
+
+    const craft = createSpacecraftLoader();
+    // ACE keeps station at L1, upstream of the Earth, spinning about its Sun-pointing axis
+    const ace = craft.load('ace');
+    ace.group.position.copy(ACE_POS);
+    ace.group.lookAt(sunGroup.position);
+    scene.add(ace.group);
+    // GOES-East hangs over 75.2°W, so it is carried round by the globe itself
+    const goes = craft.load('goes');
+    goes.group.position.copy(latLonToVec3(0, -75.2, GEO_ORBIT * EARTH_MODEL_RADIUS));
+    goes.group.lookAt(0, 0, 0);
+    earthSpinner.add(goes.group);
+    // Suomi NPP circles low over the poles
+    const npp = craft.load('npp');
+    const nppOrbit = new THREE.Group();
+    nppOrbit.rotation.set(0, 0.5, ((98.7 - 90) * Math.PI) / 180);
+    nppOrbit.add(npp.group);
+    earthGroup.add(nppOrbit);
+    interactables.push(ace.hitTarget, goes.hitTarget, npp.hitTarget);
+
+    const labels = createBodyLabels(container, [
+      { id: 'sun', anchor: SUN_POS.clone().add(new THREE.Vector3(0, SUN_RADIUS, 0)), up: true },
+      { id: 'ace', anchor: ACE_POS, up: true },
+      { id: 'earth', anchor: EARTH_POS.clone().add(new THREE.Vector3(0, -EARTH_RADIUS * 1.2, 0)), up: false },
+    ]);
 
     // Raycasting Hover Tooltips
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(-2, -2);
     const pointerPx = { x: 0, y: 0 };
+    const hitNormal = new THREE.Vector3();
 
     const onPointerMove = (e: PointerEvent) => {
+      // controls and panels lie over the scene; what is behind them is not being pointed at
+      if ((e.target as Element | null)?.closest?.('header, nav, button, a, .explore-ui > *')) {
+        pointerNdc.set(-2, -2);
+        tooltipRef.current(null);
+        return;
+      }
       const rect = renderer.domElement.getBoundingClientRect();
       pointerPx.x = e.clientX;
       pointerPx.y = e.clientY;
@@ -489,7 +402,7 @@ export function ObservatoryScene({
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
       camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      rig.resize(w, h);
       renderer.setSize(w, h);
       composer.setSize(w, h);
       bloomPass.setSize(w, h);
@@ -542,70 +455,65 @@ export function ObservatoryScene({
       fieldLineMat.uniforms.uTime.value = elapsed;
       fieldLineMat.uniforms.uStormMix.value = stormMix;
       fieldLineMat.uniforms.uKp.value = kpNorm;
-      fieldGroup.scale.set(1 - kpNorm * 0.26, 1 - kpNorm * 0.14, 1 - kpNorm * 0.14);
+      const squeeze = magnetopauseScale(kpNorm);
+      fieldGroup.scale.set(squeeze, 1 - kpNorm * 0.18, 1 - kpNorm * 0.18);
+      shieldMesh.scale.setScalar(squeeze);
 
       bloomPass.strength = 0.42 + stormMix * 0.24;
 
-      sunGlowMat.color.setHex(isStorm ? 0xee6644 : 0xf08c38);
-      sunGlowMat.opacity = (isStorm ? 0.18 : 0.12) + Math.sin(elapsed * 2.2) * 0.02;
-      const gScale = (isStorm ? 15.8 : 14.0) + Math.sin(elapsed * 1.8) * 0.35;
-      sunGlow.scale.set(gScale, gScale, 1);
-      flareMat.color.setHex(isStorm ? 0xee6644 : 0xf08c38);
-      flareGroup.rotation.x += dt * (isStorm ? 0.16 : 0.05);
-      sunLight.color.setHex(isStorm ? 0xf29072 : 0xf6c58b);
+      loops.material.uniforms.uTime.value = elapsed;
+      loops.material.uniforms.uStormMix.value = stormMix;
 
-      windMat.color.setHex(isStorm ? 0xee6644 : speedNorm > 0.45 ? 0xf0b05c : 0x7ab8ee);
-      windMat.size = isStorm ? 0.32 : 0.25;
+      wind.color.setHex(isStorm ? 0xee6644 : speedNorm > 0.45 ? 0xf0b05c : 0x7ab8ee);
 
-      shieldMat.color.setHex(isStorm ? 0xee6644 : 0x7ab8ee);
-      shieldMat.opacity = isStorm ? 0.12 : 0.05;
+      shieldMat.uniforms.uColor.value.setHex(isStorm ? 0xee6644 : 0x7ab8ee);
+      shieldMat.uniforms.uOpacity.value = isStorm ? 0.45 : 0.2;
 
       // Rotations
       earthSpinner.rotation.y += dt * 0.055;
-      cloudMesh.rotation.y += dt * 0.075;
+      cloudMesh.rotation.y += dt * 0.062;
+      earthMat.uniforms.uCloudShift.value = (earthSpinner.rotation.y - cloudMesh.rotation.y) / (Math.PI * 2);
       const jejuPulse = 1 + Math.sin(elapsed * 4) * 0.35;
       jejuHalo.scale.set(jejuPulse, jejuPulse, 1);
 
-      // Satellites
-      sat1.position.set(Math.cos(elapsed * 0.55) * 3.25, Math.sin(elapsed * 0.55) * 0.85, Math.sin(elapsed * 0.55) * 3.25);
-      sat1.lookAt(earthGroup.position);
-      sat2.position.set(Math.cos(-elapsed * 0.9 + 1.2) * 2.85, Math.cos(elapsed * 0.9) * 1.4, Math.sin(-elapsed * 0.9 + 1.2) * 2.85);
-      sat2.lookAt(earthGroup.position);
-
-      // Solar wind particles streaming + bow shock deflection
-      const posArr = windGeo.attributes.position.array as Float32Array;
-      const wSpeed = 4.6 + speedNorm * 16.5;
-      for (let i = 0; i < windCount; i++) {
-        const idx = i * 3;
-        let x = posArr[idx] + dt * wSpeed * windMeta[idx];
-        let y = posArr[idx + 1];
-        let z = posArr[idx + 2];
-
-        const dx = x - 8.5;
-        const r = Math.hypot(dx, y, z);
-        const shieldR = 3.9 - kpNorm * 0.9;
-        if (r < shieldR && dx < 1.2) {
-          const factor = (1 - r / shieldR) * dt * 11;
-          y += (y >= 0 ? 1 : -1) * factor;
-          z += (z >= 0 ? 1 : -1) * factor * 0.7;
-        }
-        if (x > 16.8) {
-          x = -7.2;
-          y = windMeta[idx + 1] * 0.65;
-          z = windMeta[idx + 2] * 0.65;
-        }
-        posArr[idx] = x;
-        posArr[idx + 1] = y;
-        posArr[idx + 2] = z;
-      }
-      windGeo.attributes.position.needsUpdate = true;
+      // Spacecraft
+      ace.group.rotateZ(dt * 0.35);
+      const nppAng = 0.9 + elapsed * 0.32;
+      npp.group.position.set(0, Math.sin(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS, Math.cos(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS);
+      npp.group.lookAt(earthGroup.position);
 
       controls.update();
+      rig.update();
+      const farOut = THREE.MathUtils.smoothstep(camera.position.distanceTo(EARTH_POS), 12, 50);
+      // from far away the lines crowd into a few pixels and would hide the Earth
+      fieldLineMat.uniforms.uOpacity.value = 1 - farOut * 0.75;
+      const viewH = renderer.domElement.clientHeight;
+      wind.update(dt, 2.4 + speedNorm * 9, squeeze, camera, viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
+      labels.update(
+        camera,
+        renderer.domElement.clientWidth,
+        viewH,
+        THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 28, 52),
+        translations[langRef.current].v2.bodies
+      );
 
       // Raycasting hover tooltip
       if (pointerNdc.x >= -1 && pointerNdc.x <= 1) {
         raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(interactables, false);
+        // The magnetopause wraps a large part of the view, so it answers only while exploring, only when
+        // nothing else is hit, and only near its silhouette, which is the part that is drawn.
+        const all = raycaster.intersectObjects(interactables, false);
+        const solid = all.filter((h) => h.object.userData.kind !== 'shield');
+        const hits = solid.length
+          ? solid
+          : all.filter(
+              (h) =>
+                interactiveRef.current &&
+                h.face &&
+                Math.abs(
+                  hitNormal.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(raycaster.ray.direction)
+                ) < 0.5
+            );
         if (hits.length > 0) {
           const obj = hits[0].object;
           const t = translations[langRef.current].v2.tooltip;
@@ -656,10 +564,14 @@ export function ObservatoryScene({
               y: pointerPx.y,
             };
           } else if (kind === 'satellite') {
+            const id = obj.userData.id as SpacecraftId;
             info = {
-              title: `${t.satellite} / ${obj.userData.name}`,
-              body: t.satelliteDesc,
-              metric: snap.sectorImpacts.satellite ?? 'LOW',
+              title: t.craft[id].name,
+              body: t.craft[id].desc,
+              metric:
+                id === 'ace'
+                  ? `${snap.solarWind.bulkSpeed.toFixed(0)} km/s`
+                  : `${t.satelliteImpact} ${translations[langRef.current].impact[snap.sectorImpacts.satellite] ?? ''}`,
               x: pointerPx.x,
               y: pointerPx.y,
             };
@@ -680,26 +592,28 @@ export function ObservatoryScene({
 
     return () => {
       cancelAnimationFrame(rafId);
-      cancelFlyTo();
+      rig.dispose();
+      labels.dispose();
+      sky.dispose();
+      wind.dispose();
       flyToRef.current = null;
       setInteractiveRef.current = null;
-      controls.removeEventListener('start', cancelFlyTo);
+      controls.removeEventListener('start', rig.cancel);
       controls.dispose();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
-      earthTextures.dispose();
-      sunGlowTex.dispose();
-      particleTex.dispose();
+      spaceMaps.dispose();
+      craft.dispose();
+      envMap.dispose();
+      cloudMat.dispose();
+      shieldMat.dispose();
+      loops.dispose();
       sunShaderMat.dispose();
       coronaMat.dispose();
       earthMat.dispose();
       atmoMat.dispose();
       auroraMat.dispose();
       fieldLineMat.dispose();
-      starGeo.dispose();
-      starMat.dispose();
-      windGeo.dispose();
-      windMat.dispose();
       composer.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {

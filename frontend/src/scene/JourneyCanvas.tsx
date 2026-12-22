@@ -149,7 +149,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       const densityNorm = clamp01(snap.solarWind.protonDensity / 50);
       const mouse = mouseRef.current;
 
-      // Rim warm-black cosmic background
+      // the same near-black sky as the 3D scene
       const bgGrad = ctx.createRadialGradient(
         width * lerp(0.28, 0.52, p),
         height * 0.5,
@@ -159,13 +159,13 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         Math.max(width, height) * 0.92
       );
       if (isStorm) {
-        bgGrad.addColorStop(0, '#1a0a16');
-        bgGrad.addColorStop(0.5, '#100712');
-        bgGrad.addColorStop(1, '#090510');
+        bgGrad.addColorStop(0, '#170b0d');
+        bgGrad.addColorStop(0.5, '#0d0709');
+        bgGrad.addColorStop(1, '#060407');
       } else {
-        bgGrad.addColorStop(0, '#050c26');
-        bgGrad.addColorStop(0.5, '#030a22');
-        bgGrad.addColorStop(1, '#02071d');
+        bgGrad.addColorStop(0, '#0a0c12');
+        bgGrad.addColorStop(0.5, '#06080d');
+        bgGrad.addColorStop(1, '#04060b');
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
@@ -187,12 +187,14 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       const wEarth = smoothstep(0.56, 0.7, p) * (1 - smoothstep(0.8, 0.92, p));
       const wImpact = smoothstep(0.78, 0.92, p);
 
-      let sunX = width * 0.14;
-      let sunY = height * 0.52;
+      // on the opening screen both bodies sit in the upper half, clear of the headline
+      const lineY = height * lerp(0.28, 0.52, smoothstep(0.03, 0.2, p));
+      let sunX = width * 0.21;
+      let sunY = lineY;
       let sunR = Math.min(width, height) * 0.16;
 
       let earthX = width * 0.8;
-      let earthY = height * 0.52;
+      let earthY = lineY;
       let earthR = Math.min(width, height) * 0.095;
 
       sunX = lerp(sunX, width * 0.3, wSun);

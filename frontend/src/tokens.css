@@ -54,12 +54,17 @@
   --journey-accent: color-mix(in oklab, var(--photosphere), var(--magnetosphere) calc(var(--journey) * 100%));
 
   --color-paper: var(--void);
+  /* raised steps are the sky with a little sunlight on it, never a second hue */
+  --color-paper-2: color-mix(in oklab, var(--void) 95%, var(--corona));
+  --color-paper-3: color-mix(in oklab, var(--void) 89%, var(--corona));
+  --color-accent-ink: var(--void);
   --color-ink: var(--corona);
   --color-ink-2: var(--corona-2);
   --color-muted: var(--haze);
   --color-rule: rgb(238 232 221 / 0.12);
   --color-rule-2: rgb(238 232 221 / 0.24);
   --color-paper-bar: rgb(4 6 11 / 0.82);
+  --sky-panel: rgb(4 6 11 / 0.8);
 
   --font-body: "IBM Plex Sans KR", "IBM Plex Sans JP", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-body);

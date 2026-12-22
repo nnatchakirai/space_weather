@@ -68,7 +68,8 @@ float fbm(vec3 p) {
 export const MAX_SUNSPOTS = 16;
 
 /**
- * Photosphere with granulation, limb darkening and real sunspots.
+ * Photosphere textured from solar imagery, with live granulation, limb darkening and real sunspots.
+ * `uSurface` is filled by `loadSpaceMaps`.
  * Spots are drawn in the shader from `uSpots` (xyz = unit direction in the Sun's frame, w = angular radius):
  * a dark umbra, a filamented penumbra and bright faculae around them that stand out toward the limb.
  */
@@ -80,13 +81,16 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
       uStormMix: { value: 0 },
       uSpots: { value: spots },
       uSpotCount: { value: 0 },
+      uSurface: { value: null },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
       varying vec3 vPos;
       varying vec3 vViewDir;
+      varying vec2 vUv;
       void main() {
         vPos = position;
+        vUv = uv;
         vNormal = normalize(normalMatrix * normal);
         vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
         vViewDir = normalize(-mvPos.xyz);
@@ -99,6 +103,8 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
       uniform float uStormMix;
       uniform vec4 uSpots[MAX_SPOTS];
       uniform int uSpotCount;
+      uniform sampler2D uSurface;
+      varying vec2 vUv;
       varying vec3 vNormal;
       varying vec3 vPos;
       varying vec3 vViewDir;
@@ -128,7 +134,12 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
 
         float gran = granules(n * 44.0 + vec3(0.0, t * 0.05, t * 0.03));
         float superGran = fbm(n * 5.0 + vec3(t * 0.02, 0.0, -t * 0.015));
-        float heat = 0.56 + (gran - 0.5) * 0.2 + superGran * 0.16;
+        // Real surface imagery supplies the texture. Its own active regions are flattened against a blurred
+        // copy, because the only activity shown here should be what KASA reports today.
+        float surface = texture2D(uSurface, vUv).r;
+        float surround = texture2D(uSurface, vUv, 5.0).r;
+        float cells = surface - surround;
+        float heat = 0.47 + cells * 1.05 + (gran - 0.5) * 0.12 + superGran * 0.08;
 
         // sunspots, penumbra filaments and faculae
         float spotDark = 0.0;
@@ -166,15 +177,29 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
 
         vec3 stormTint = vec3(1.08, 0.82, 0.74);
         color *= mix(vec3(1.0), stormTint, uStormMix);
-        gl_FragColor = vec4(color * 0.72, 1.0);
+        gl_FragColor = vec4(color * 0.52, 1.0);
       }
     `,
   });
 }
 
+const STREAMERS = 9;
+
+/** Streamer roots: most stand over the active belts either side of the equator, as they do on the real Sun. */
+function streamerDirections(): THREE.Vector4[] {
+  const lat = [12, -20, 28, -8, -34, 18, -14, 38, 4];
+  const width = [0.3, 0.22, 0.17, 0.26, 0.15, 0.2, 0.3, 0.14, 0.19];
+  return lat.map((deg, i) => {
+    const la = THREE.MathUtils.degToRad(deg);
+    const lo = (i / STREAMERS) * Math.PI * 2 + 0.5 * Math.sin(i * 2.4);
+    return new THREE.Vector4(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo), width[i]);
+  });
+}
+
 /**
- * Corona shell drawn from the inside of a larger sphere: a soft halo that thins with height,
- * broken into faint streamers so it does not read as a flat glow sprite.
+ * Corona as a total eclipse shows it: brightness falls with height by the Baumbach law measured at eclipses,
+ * helmet streamers taper into stalks over the active belts, and thin plumes fan out from the poles.
+ * Drawn on a shell around the Sun from the height at which each line of sight passes the limb.
  */
 export function createCoronaMaterial(innerRadius: number, outerRadius: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -183,6 +208,7 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
       uStormMix: { value: 0 },
       uInner: { value: innerRadius },
       uOuter: { value: outerRadius },
+      uStreamers: { value: streamerDirections() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
@@ -195,30 +221,80 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
       }
     `,
     fragmentShader: /* glsl */ `
+      #define STREAMERS ${STREAMERS}
       uniform float uTime;
       uniform float uStormMix;
       uniform float uInner;
       uniform float uOuter;
+      uniform vec4 uStreamers[STREAMERS];
       varying vec3 vWorld;
       varying vec3 vCenter;
       ${SIMPLEX_NOISE_3D_GLSL}
       void main() {
-        // closest approach of the view ray to the Sun's centre = apparent height above the limb
-        vec3 ro = cameraPosition;
-        vec3 rd = normalize(vWorld - ro);
-        vec3 oc = vCenter - ro;
+        vec3 rd = normalize(vWorld - cameraPosition);
+        vec3 oc = vCenter - cameraPosition;
         float tca = dot(oc, rd);
-        vec3 closest = ro + rd * tca;
-        float h = length(closest - vCenter);
-        if (h < uInner * 0.995) discard;
-        float x = (h - uInner) / (uOuter - uInner);
-        vec3 dir = normalize(closest - vCenter);
-        float streak = fbm(dir * 3.2 + vec3(0.0, uTime * 0.03, 0.0));
-        float rays = 0.55 + 0.45 * smoothstep(-0.2, 0.6, streak);
-        float falloff = exp(-x * mix(5.2, 3.6, uStormMix)) * (1.0 - smoothstep(0.85, 1.0, x));
-        float a = falloff * rays * mix(0.55, 0.8, uStormMix);
-        vec3 col = mix(vec3(1.0, 0.72, 0.42), vec3(1.0, 0.52, 0.38), uStormMix);
-        gl_FragColor = vec4(col * a, a);
+        // the camera can stand inside the shell; looking away from the Sun there is no corona to draw
+        if (tca <= 0.0) discard;
+        vec3 off = rd * tca - oc;
+        float h = length(off);
+        float r = h / uInner;
+        if (r < 0.985 || h > uOuter) discard;
+        vec3 dir = off / h;
+        vec3 toEye = -normalize(oc);
+
+        float rr = max(r, 1.0);
+        float baumbach = (0.0532 * pow(rr, -2.5) + 1.425 * pow(rr, -7.0) + 2.565 * pow(rr, -17.0)) / 4.043;
+        // the real range spans a factor of a thousand; compressed the way eclipse photographs are
+        float base = pow(baumbach, 0.62);
+
+        float x = rr - 1.0;
+        float streamer = 0.0;
+        for (int i = 0; i < STREAMERS; i++) {
+          vec3 s = uStreamers[i].xyz;
+          float toward = dot(s, toEye);
+          // only what stands near the edge of the disc is seen in profile
+          vec3 flatS = s - toEye * toward;
+          float profile = length(flatS);
+          float d = acos(clamp(dot(dir, flatS / max(profile, 1e-3)), -1.0, 1.0));
+          // helmet: broad at the base, pinched into a stalk by about 1.5 solar radii up
+          float w = uStreamers[i].w * mix(0.95, 0.17, smoothstep(0.0, 1.5, x)) * (1.0 + 0.35 * uStormMix);
+          float body = exp(-d * d / (w * w));
+          streamer += body * smoothstep(0.35, 0.95, profile) * exp(-x * 0.8);
+        }
+
+        // fine threads run straight outward, swaying very slightly with height
+        vec3 sway = dir + 0.035 * x * vec3(snoise(dir * 2.0), snoise(dir * 2.0 + 9.0), snoise(dir * 2.0 + 17.0));
+        float drift = uTime * 0.006;
+        float threads = 0.5 + 0.5 * snoise(sway * 13.0 + drift);
+        threads = 0.6 * threads + 0.4 * (0.5 + 0.5 * snoise(sway * 31.0 - drift));
+
+        float pole = smoothstep(0.72, 0.95, abs(dir.y));
+        float plume = pole * smoothstep(0.35, 0.95, 0.5 + 0.5 * snoise(sway * 22.0)) * exp(-x * 2.6);
+
+        // material leaving the Sun, faint in quiet times
+        float flow = snoise(vec3(dir.xz * 5.0 + dir.y * 3.0, log(rr) * 5.0 - uTime * mix(0.12, 0.4, uStormMix)));
+
+        float quiet = base * mix(1.0, 0.45, pole * smoothstep(0.0, 0.3, x));
+        float light = quiet * (0.6 + 0.4 * threads) * 0.72;
+        light += streamer * (0.5 + 0.5 * threads) * 0.62;
+        light += plume * 0.16;
+        light *= 1.0 + flow * mix(0.08, 0.28, uStormMix);
+        light *= 1.0 + 0.35 * uStormMix;
+        light *= 1.0 - smoothstep(0.6, 1.0, (h - uInner) / (uOuter - uInner));
+
+        // pearly white further out, warmed near the surface by the photosphere it sits on
+        vec3 pearl = mix(vec3(0.86, 0.9, 1.0), vec3(1.0, 0.74, 0.62), uStormMix);
+        vec3 warm = mix(vec3(1.0, 0.82, 0.58), vec3(1.0, 0.56, 0.36), uStormMix);
+        vec3 col = mix(warm, pearl, smoothstep(0.02, 0.55, x)) * light;
+
+        // chromosphere: a thin rose line at the limb, with small prominences standing on it
+        float tongue = smoothstep(0.42, 0.85, snoise(dir * 5.5 + uTime * 0.01)) ;
+        float ragged = 0.6 + 0.4 * snoise(vec3(dir * 26.0 + x * 30.0));
+        float rose = exp(-x * 130.0) * 0.55 + tongue * ragged * exp(-x * mix(34.0, 20.0, uStormMix)) * 0.75;
+        col += vec3(1.0, 0.34, 0.2) * rose;
+
+        gl_FragColor = vec4(col * 0.62, 1.0);
       }
     `,
     transparent: true,
@@ -228,16 +304,55 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
   });
 }
 
+/** Hot plasma strung along magnetic loops above active regions. */
+export function createLoopMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uStormMix: { value: 0 } },
+    vertexShader: /* glsl */ `
+      attribute float aAlong;
+      attribute float aPhase;
+      varying float vAlong;
+      varying float vPhase;
+      void main() {
+        vAlong = aAlong;
+        vPhase = aPhase;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uStormMix;
+      varying float vAlong;
+      varying float vPhase;
+      void main() {
+        float breathe = 0.55 + 0.45 * sin(uTime * 0.35 + vPhase * 6.2831853);
+        float knot = pow(0.5 + 0.5 * cos((vAlong - uTime * (0.05 + 0.08 * vPhase) - vPhase) * 6.2831853), 8.0);
+        float feet = 1.0 - 0.45 * sin(vAlong * 3.14159265);
+        vec3 col = mix(vec3(1.0, 0.86, 0.6), vec3(1.0, 0.62, 0.42), uStormMix);
+        gl_FragColor = vec4(col, (0.08 + 0.2 * breathe * feet + 0.3 * knot) * mix(0.7, 1.0, uStormMix));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
 /**
- * Earth lit by the actual Sun position: a soft day/night terminator, sun glint on the oceans only,
- * a dim night side with city light, and a thin blue scattering rim on the day side.
- * `uLandMask` is the bump map, where land is bright and the ocean near black.
+ * Earth from NASA imagery, lit by the actual Sun position: Blue Marble by day, Black Marble city lights
+ * by night, relief from a normal map, sun glint on open water only and shadows cast by the cloud layer.
+ * The map uniforms are filled by `loadSpaceMaps`.
  */
-export function createEarthMaterial(albedo: THREE.Texture, landMask: THREE.Texture): THREE.ShaderMaterial {
+export function createEarthMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uAlbedo: { value: albedo },
-      uLandMask: { value: landMask },
+      uDay: { value: null },
+      uNight: { value: null },
+      uNormal: { value: null },
+      uWater: { value: null },
+      uClouds: { value: null },
+      // how far the cloud layer has drifted from the ground, in turns
+      uCloudShift: { value: 0 },
       uSunPos: { value: new THREE.Vector3() },
       uStormMix: { value: 0 },
     },
@@ -254,41 +369,59 @@ export function createEarthMaterial(albedo: THREE.Texture, landMask: THREE.Textu
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uAlbedo;
-      uniform sampler2D uLandMask;
+      uniform sampler2D uDay;
+      uniform sampler2D uNight;
+      uniform sampler2D uNormal;
+      uniform sampler2D uWater;
+      uniform sampler2D uClouds;
+      uniform float uCloudShift;
       uniform vec3 uSunPos;
       uniform float uStormMix;
       varying vec2 vUv;
       varying vec3 vNormalW;
       varying vec3 vPosW;
       void main() {
-        vec3 N = normalize(vNormalW);
+        vec3 G = normalize(vNormalW);
         vec3 L = normalize(uSunPos - vPosW);
         vec3 V = normalize(cameraPosition - vPosW);
-        vec3 albedo = texture2D(uAlbedo, vUv).rgb;
-        float land = smoothstep(0.08, 0.2, texture2D(uLandMask, vUv).r);
 
-        float ndl = dot(N, L);
-        float day = smoothstep(-0.12, 0.22, ndl);
-        vec3 lit = albedo * (0.05 + 1.35 * max(ndl, 0.0));
+        // the globe only turns about y, so east and north follow from the surface direction
+        vec3 east = normalize(vec3(G.z, 0.0, -G.x) + vec3(1e-5, 0.0, 0.0));
+        vec3 north = cross(G, east);
+        vec3 relief = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+        vec3 N = normalize(G * relief.z + (east * relief.x + north * relief.y) * 2.6);
 
-        // sun glint on water
+        vec3 ground = texture2D(uDay, vUv).rgb;
+        float water = texture2D(uWater, vUv).r;
+
+        float sun = dot(G, L);
+        float day = smoothstep(-0.1, 0.2, sun);
+        float ndl = max(dot(N, L), 0.0);
+
+        // shadow of the cloud that sits between this point and the Sun
+        vec2 toSun = vec2(dot(L, east), dot(L, north)) * 0.0045;
+        float shade = texture2D(uClouds, vUv + vec2(uCloudShift, 0.0) + toSun).r;
+        vec3 lit = ground * (0.03 + 1.75 * ndl * (1.0 - shade * 0.55));
+
+        // broad, soft glint with a tight core, broken up by cloud
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 70.0) * (1.0 - land) * day;
-        lit += vec3(1.0, 0.86, 0.66) * spec * 0.9;
+        float nh = max(dot(G, H), 0.0);
+        float glint = (pow(nh, 160.0) * 0.22 + pow(nh, 24.0) * 0.1) * water * day * (1.0 - shade);
+        lit += vec3(1.0, 0.88, 0.7) * glint;
 
-        // night side: the warm city pixels painted into the albedo glow, everything else stays dark
-        float warm = clamp((albedo.r - albedo.b) * 3.0 - 0.2, 0.0, 1.0) * land;
-        vec3 night = albedo * 0.12 + vec3(1.0, 0.7, 0.35) * warm * 0.55;
+        // city lights: keep the warm lamps, drop the blue moonlit ground of the source image
+        vec3 lamp = texture2D(uNight, vUv).rgb;
+        float glow = smoothstep(0.015, 0.3, lamp.r - lamp.b * 0.45);
+        vec3 night = ground * vec3(0.035, 0.05, 0.085) + vec3(1.0, 0.68, 0.34) * glow * 1.25 * (1.0 - shade * 0.6);
 
         vec3 color = mix(night, lit, day);
 
         // thin Rayleigh rim on the day side, warming through the terminator
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
-        vec3 sky = mix(vec3(0.35, 0.62, 1.0), vec3(1.0, 0.55, 0.4), uStormMix);
-        float twilight = smoothstep(-0.25, 0.1, ndl) * (1.0 - smoothstep(0.1, 0.45, ndl));
-        color += sky * rim * (0.15 + 0.85 * day) * 0.75;
-        color += vec3(1.0, 0.5, 0.25) * rim * twilight * 0.35;
+        float rim = pow(1.0 - max(dot(G, V), 0.0), 3.2);
+        vec3 sky = mix(vec3(0.3, 0.58, 1.0), vec3(1.0, 0.55, 0.4), uStormMix);
+        float twilight = smoothstep(-0.2, 0.05, sun) * (1.0 - smoothstep(0.05, 0.35, sun));
+        color += sky * rim * (0.05 + 0.95 * day) * 0.6;
+        color += vec3(1.0, 0.45, 0.2) * twilight * (0.035 + rim * 0.3);
 
         gl_FragColor = vec4(color, 1.0);
       }
@@ -296,15 +429,99 @@ export function createEarthMaterial(albedo: THREE.Texture, landMask: THREE.Textu
   });
 }
 
+/** Cloud shell from real cloud imagery: lit by the Sun, warm at the terminator, gone on the night side. */
+export function createCloudMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uClouds: { value: null },
+      uSunPos: { value: new THREE.Vector3() },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vUv = uv;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vPosW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uClouds;
+      uniform vec3 uSunPos;
+      varying vec2 vUv;
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vec3 N = normalize(vNormalW);
+        float sun = dot(N, normalize(uSunPos - vPosW));
+        float cover = smoothstep(0.06, 0.85, texture2D(uClouds, vUv).r);
+        float day = smoothstep(-0.1, 0.25, sun);
+        vec3 tint = mix(vec3(1.0, 0.62, 0.4), vec3(1.0, 0.99, 0.97), smoothstep(0.0, 0.35, sun));
+        vec3 color = tint * (0.02 + 1.1 * max(sun, 0.0) + 0.1 * day);
+        gl_FragColor = vec4(color, cover * mix(0.22, 0.92, day));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+  });
+}
+
+/** Thin air glow outside the globe's edge: bright where the Sun reaches it, nearly gone at night. */
 export function createAtmosphereMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uStormMix: { value: 0 },
+      uSunPos: { value: new THREE.Vector3() },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vec4 w = modelMatrix * vec4(position, 1.0);
+        vPosW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uStormMix;
+      uniform vec3 uSunPos;
+      varying vec3 vNormalW;
+      varying vec3 vPosW;
+      void main() {
+        vec3 N = normalize(vNormalW);
+        // back faces: 0 at the shell's own edge, rising toward the globe behind it
+        float depth = max(-dot(N, normalize(cameraPosition - vPosW)), 0.0);
+        float glow = pow(smoothstep(0.0, 0.42, depth), 2.2);
+        float sun = dot(N, normalize(uSunPos - vPosW));
+        float day = smoothstep(-0.3, 0.45, sun);
+        vec3 col = mix(vec3(0.3, 0.58, 1.0), vec3(0.95, 0.42, 0.28), uStormMix);
+        gl_FragColor = vec4(col, glow * (0.05 + 0.85 * day));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+  });
+}
+
+/** Sunward magnetopause: only its silhouette shows, so it never veils the globe behind it. */
+export function createShieldMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x7ab8ee) },
+      uOpacity: { value: 0.3 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
       varying vec3 vViewDir;
+      varying float vNose;
       void main() {
+        vNose = normalize(position).y;
         vNormal = normalize(normalMatrix * normal);
         vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
         vViewDir = normalize(-mvPos.xyz);
@@ -312,21 +529,20 @@ export function createAtmosphereMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uStormMix;
+      uniform vec3 uColor;
+      uniform float uOpacity;
       varying vec3 vNormal;
       varying vec3 vViewDir;
+      varying float vNose;
       void main() {
-        float rim = pow(1.0 - max(dot(vNormal, vViewDir), 0.0), 3.1);
-        vec3 calmColor = vec3(0.48, 0.72, 0.93);
-        vec3 stormColor = vec3(0.93, 0.40, 0.27);
-        vec3 col = mix(calmColor, stormColor, uStormMix);
-        gl_FragColor = vec4(col * 1.18, rim * (0.58 + uStormMix * 0.26));
+        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 3.0);
+        gl_FragColor = vec4(uColor, rim * smoothstep(0.0, 0.55, vNose) * uOpacity);
       }
     `,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.FrontSide,
+    side: THREE.DoubleSide,
   });
 }
 
@@ -390,6 +606,7 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       uTime: { value: 0 },
       uStormMix: { value: 0 },
       uKp: { value: 0.33 },
+      uOpacity: { value: 1 },
     },
     vertexShader: /* glsl */ `
       attribute float aProgress;
@@ -403,6 +620,7 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       uniform float uTime;
       uniform float uStormMix;
       uniform float uKp;
+      uniform float uOpacity;
       varying float vProgress;
       void main() {
         float speed = 0.28 + uKp * 0.55;
@@ -410,8 +628,8 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
         vec3 baseCol = mix(vec3(0.48, 0.72, 0.93), vec3(0.93, 0.40, 0.27), uStormMix);
         vec3 hotCol = mix(vec3(0.90, 0.93, 0.96), vec3(0.98, 0.84, 0.72), uStormMix);
         vec3 col = mix(baseCol, hotCol, pulse);
-        float alpha = (0.22 + uStormMix * 0.18) + pulse * (0.5 + uKp * 0.22);
-        gl_FragColor = vec4(col * (0.95 + pulse * 0.45), alpha);
+        float alpha = (0.1 + uStormMix * 0.1) + pulse * (0.26 + uKp * 0.2);
+        gl_FragColor = vec4(col * (0.95 + pulse * 0.45), alpha * uOpacity);
       }
     `,
     transparent: true,

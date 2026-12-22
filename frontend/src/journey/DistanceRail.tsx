@@ -32,7 +32,7 @@ interface DistanceRailProps {
 export function DistanceRail({ lang, activeChapter, onJump, inert }: DistanceRailProps) {
   const activeIdx = STOPS.findIndex((s) => s.id === activeChapter);
   return (
-    <nav className="distance-rail" aria-label={lang === 'ja' ? '旅程の位置' : '여정 위치'} inert={inert}>
+    <nav className={`distance-rail is-at-${activeChapter}`} aria-label={lang === 'ja' ? '旅程の位置' : '여정 위치'} inert={inert}>
       <span className="distance-rail__line" aria-hidden="true">
         <span
           className="distance-rail__fill"

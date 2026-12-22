@@ -44,7 +44,7 @@ export function TopNav({
           aria-label={sseConnected ? t.sseLive : t.sseWait}
           title={sseConnected ? t.sseLive : t.sseWait}
         >
-          {sseConnected ? 'SSE live' : 'SSE wait'}
+          {sseConnected ? t.sseLiveShort : t.sseWait}
         </span>
       </div>
 

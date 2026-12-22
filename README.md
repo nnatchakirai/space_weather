@@ -28,7 +28,8 @@
   - **오픈소스 그래픽·지리·모션 스택**:
     - **`three` + `OrbitControls` + `EffectComposer` / `UnrealBloomPass` / `OutputPass`**: 공식 3D 카메라 컨트롤 및 HDR Bloom 후처리
     - **Ashima Arts / Stefan Gustavson 3D Simplex Noise GLSL (MIT)**: 태양 대류층 광구, 프레넬 Rayleigh 대기권 산란, 볼류메트릭 극지방 오로라 커튼, 자기력선 에너지 펄스 셰이더
-    - **`d3-geo` + `topojson-client` + `world-atlas` (`countries-110m.json`)**: 오프라인 실제 세계 대륙·해안선·경위선 지리 렌더링(1안 정사영 지구본, 2안 `2048×1024` 알베도/범프 텍스처)
+    - **`d3-geo` + `topojson-client` + `world-atlas` (`countries-110m.json`)**: 실제 세계 대륙·해안선·경위선 지리 렌더링(3D를 쓰지 않는 모바일용 2D 지구본)
+    - **NASA 공개 자료 3D 장면**: Blue Marble / Black Marble 지구, ACE·GOES·Suomi NPP 위성 모델, 실제 은하수 지도와 별 목록 (압축 비율 기준: `frontend/src/scene/scale.ts`, 출처와 라이선스: `frontend/public/space/CREDITS.md`)
     - **`simplex-noise`**: 태양풍 컬 노이즈 난류 유선, 구름 레이어, 지형 기복, 코로나/오로라 실시간 파동
     - **`gsap` (`ScrollTrigger`) + `lenis`**: 관성 스무스 스크롤, 챕터 카드 스태거 입장 애니메이션, 3D 카메라 Fly-To
     - **`d3-shape`**: Catmull-Rom 부드러운 곡선 스파크라인/영역 차트
