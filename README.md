@@ -64,9 +64,3 @@ npm run dev
 - **커밋 컨벤션 (Conventional Commits)**: `feat`, `fix`, `chore`, `refactor`, `test`, `docs` 접두사를 사용해 변경 의도를 명확히 기록합니다.
 - **자동 검증 (GitHub Actions CI)**: `main` 푸시 및 PR 생성 시 백엔드(`./gradlew test`, Java 21)와 프론트엔드(`npm ci && npm run build`, Node 22)를 병렬 검증합니다.
 - **PR 템플릿**: `.github/PULL_REQUEST_TEMPLATE.md`를 통해 변경 요약, 검증 방법, 체크리스트를 일관되게 관리합니다.
-
-## 3D 에셋 출처
-
-- 위성 모델 `frontend/public/models/ace.glb`, `sdo.glb`: [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources) (Advanced Composition Explorer, Solar Dynamics Observatory). NASA 저작물로 저작권이 없으며 NASA 미디어 이용 지침을 따릅니다.
-- 지구 텍스처 `frontend/public/textures/earth/*`: three.js 예제 텍스처(MIT), 원본은 NASA Blue Marble / Black Marble 영상(퍼블릭 도메인).
-- 태양은 KASA 흑점 데이터로 셰이더에서 직접 그립니다. 자세한 내용은 `frontend/public/CREDITS.md`를 참고하세요.

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -15,7 +14,6 @@ import {
   createEarthMaterial,
   createMagnetosphereLineMaterial,
   createSunPhotosphereMaterial,
-  setEarthImagery,
 } from '../graphics/shaders';
 import { createHighResEarthTextures } from '../graphics/worldGeo';
 import { translations } from '../i18n/translations';
@@ -355,39 +353,6 @@ export function ObservatoryScene({
 
     const earthMat = createEarthMaterial(earthTextures.albedoMap, earthTextures.bumpMap);
     earthMat.uniforms.uSunPos.value.copy(sunGroup.position);
-
-    // NASA Blue Marble / Black Marble imagery (see public/CREDITS.md). The procedural globe stays
-    // on screen until every map has arrived, so a slow or failed load never shows a half-lit Earth.
-    let disposed = false;
-    const assetBase = '/';
-    const loadedTextures: THREE.Texture[] = [];
-    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    const texLoader = new THREE.TextureLoader();
-    const loadTex = (file: string, srgb: boolean) =>
-      texLoader.loadAsync(`${assetBase}textures/earth/${file}`).then((tex) => {
-        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        tex.anisotropy = maxAniso;
-        loadedTextures.push(tex);
-        return tex;
-      });
-    Promise.all([
-      loadTex('day.jpg', true),
-      loadTex('lights.png', true),
-      loadTex('specular.jpg', false),
-      loadTex('normal.jpg', false),
-      loadTex('clouds.png', true),
-    ])
-      .then(([day, night, ocean, normal, clouds]) => {
-        if (disposed) return;
-        setEarthImagery(earthMat, { day, night, ocean, normal });
-        const cm = cloudMesh.material as THREE.MeshStandardMaterial;
-        cm.map = clouds;
-        cm.opacity = 0.7;
-        cm.needsUpdate = true;
-      })
-      .catch(() => {
-        /* keep the procedural globe */
-      });
     const earthMesh = new THREE.Mesh(
       new THREE.SphereGeometry(2.15, 64, 64),
       earthMat
@@ -489,51 +454,22 @@ export function ObservatoryScene({
     earthGroup.add(shieldMesh);
     interactables.push(shieldMesh);
 
-    // Spacecraft: NASA 3D Resources models (public/CREDITS.md).
-    // ACE watches the solar wind from L1, sunward of Earth; SDO images the Sun from a geosynchronous orbit.
-    // Each gets an invisible hit sphere so hovering works before (and without) the model.
-    const makeSpacecraft = (name: 'ACE' | 'SDO', file: string, size: number) => {
+    // 2 Orbiting Satellites
+    const satMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.22 });
+    const panelMat = new THREE.MeshBasicMaterial({ color: 0x7ab8ee });
+    const makeSatellite = (name: string) => {
       const g = new THREE.Group();
-      const hit = new THREE.Mesh(
-        new THREE.SphereGeometry(size * 0.75, 12, 8),
-        new THREE.MeshBasicMaterial({ visible: false })
-      );
-      hit.userData = { kind: 'satellite', name };
-      g.add(hit);
-      interactables.push(hit);
-      new GLTFLoader().load(
-        `${assetBase}models/${file}`,
-        (gltf) => {
-          if (disposed) return;
-          const model = gltf.scene;
-          const box = new THREE.Box3().setFromObject(model);
-          const dims = box.getSize(new THREE.Vector3());
-          const center = box.getCenter(new THREE.Vector3());
-          const k = size / Math.max(dims.x, dims.y, dims.z, 1e-6);
-          model.position.copy(center).multiplyScalar(-k);
-          model.scale.setScalar(k);
-          model.traverse((o) => {
-            const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-            if (m && 'roughness' in m) {
-              m.roughness = Math.min(m.roughness, 0.6);
-              m.envMapIntensity = 0;
-            }
-          });
-          g.add(model);
-        },
-        undefined,
-        () => {
-          /* the hit sphere still carries the tooltip */
-        }
-      );
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.14), satMat);
+      body.userData = { kind: 'satellite', name };
+      g.add(body);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.04, 0.16), panelMat);
+      g.add(wing);
+      interactables.push(body);
       return g;
     };
-    const ace = makeSpacecraft('ACE', 'ace.glb', 1.15);
-    ace.position.set(4.2, 0.9, 1.2);
-    ace.rotation.set(0.35, 0, 0.2);
-    scene.add(ace);
-    const sdo = makeSpacecraft('SDO', 'sdo.glb', 0.75);
-    earthGroup.add(sdo);
+    const sat1 = makeSatellite('GEO-SAT-1');
+    const sat2 = makeSatellite('LEO-COM-2');
+    earthGroup.add(sat1, sat2);
 
     // Raycasting Hover Tooltips
     const raycaster = new THREE.Raycaster();
@@ -631,11 +567,10 @@ export function ObservatoryScene({
       jejuHalo.scale.set(jejuPulse, jejuPulse, 1);
 
       // Satellites
-      // ACE spins slowly about its axis (it is a spin-stabilised craft); SDO keeps its instruments on the Sun
-      ace.rotation.y += dt * 0.5;
-      const sdoAng = elapsed * 0.32 + 1.1;
-      sdo.position.set(Math.cos(sdoAng) * 3.2, Math.sin(sdoAng) * 0.9, Math.sin(sdoAng) * 3.2);
-      sdo.lookAt(sunGroup.position);
+      sat1.position.set(Math.cos(elapsed * 0.55) * 3.25, Math.sin(elapsed * 0.55) * 0.85, Math.sin(elapsed * 0.55) * 3.25);
+      sat1.lookAt(earthGroup.position);
+      sat2.position.set(Math.cos(-elapsed * 0.9 + 1.2) * 2.85, Math.cos(elapsed * 0.9) * 1.4, Math.sin(-elapsed * 0.9 + 1.2) * 2.85);
+      sat2.lookAt(earthGroup.position);
 
       // Solar wind particles streaming + bow shock deflection
       const posArr = windGeo.attributes.position.array as Float32Array;
@@ -722,8 +657,8 @@ export function ObservatoryScene({
             };
           } else if (kind === 'satellite') {
             info = {
-              title: obj.userData.name === 'ACE' ? t.ace : t.sdo,
-              body: obj.userData.name === 'ACE' ? t.aceDesc : t.sdoDesc,
+              title: `${t.satellite} / ${obj.userData.name}`,
+              body: t.satelliteDesc,
               metric: snap.sectorImpacts.satellite ?? 'LOW',
               x: pointerPx.x,
               y: pointerPx.y,
@@ -745,20 +680,6 @@ export function ObservatoryScene({
 
     return () => {
       cancelAnimationFrame(rafId);
-      disposed = true;
-      loadedTextures.forEach((tex) => tex.dispose());
-      [ace, sdo].forEach((g) =>
-        g.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          mesh.geometry.dispose();
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((m) => {
-            (m as THREE.MeshStandardMaterial).map?.dispose();
-            m.dispose();
-          });
-        })
-      );
       cancelFlyTo();
       flyToRef.current = null;
       setInteractiveRef.current = null;
