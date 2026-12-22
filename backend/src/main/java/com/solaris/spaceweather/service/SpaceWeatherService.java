@@ -16,7 +16,7 @@ import com.solaris.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
 import com.solaris.spaceweather.repository.WeatherSnapshotRepository;
 import java.io.IOException;
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -37,7 +37,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class SpaceWeatherService {
 
 	private static final Logger log = LoggerFactory.getLogger(SpaceWeatherService.class);
-	private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
 	private final KasaApiClient kasaApiClient;
 	private final WeatherSnapshotRepository snapshotRepository;
@@ -149,10 +148,10 @@ public class SpaceWeatherService {
 	}
 
 	public SpaceWeatherSnapshotDto buildStormScenario() {
-		String nowIso = ZonedDateTime.now(KST).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+		String nowIso = ZonedDateTime.now(ZoneOffset.UTC).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
 		DateTimeFormatter timeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 		DateTimeFormatter compactFmt = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
-		ZonedDateTime now = ZonedDateTime.now(KST);
+		ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
 
 		List<KpPointDto> kpSeries = new ArrayList<>();
 		double[] kpVals = {3.3, 4.0, 4.7, 5.7, 6.7, 7.3, 8.0, 8.3};
