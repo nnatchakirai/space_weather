@@ -28,12 +28,27 @@
   - **오픈소스 그래픽·지리·모션 스택**:
     - **`three` + `OrbitControls` + `EffectComposer` / `UnrealBloomPass` / `OutputPass`**: 공식 3D 카메라 컨트롤 및 HDR Bloom 후처리
     - **Ashima Arts / Stefan Gustavson 3D Simplex Noise GLSL (MIT)**: 태양 대류층 광구, 프레넬 Rayleigh 대기권 산란, 볼류메트릭 극지방 오로라 커튼, 자기력선 에너지 펄스 셰이더
-    - **`d3-geo` + `topojson-client` + `world-atlas` (`countries-110m.json`)**: 실제 세계 대륙·해안선·경위선 지리 렌더링(3D를 쓰지 않는 모바일용 2D 지구본)
-    - **NASA 공개 자료 3D 장면**: Blue Marble / Black Marble 지구, ACE·GOES·Suomi NPP 위성 모델, 실제 은하수 지도와 별 목록 (압축 비율 기준: `frontend/src/scene/scale.ts`, 출처와 라이선스: `frontend/public/space/CREDITS.md`)
+    - **`d3-geo` + `topojson-client` + `world-atlas` (`countries-110m.json`)**: 실제 세계 대륙·해안선·경위선 지리 렌더링(폭 780px 이하이거나 동작 줄이기 설정일 때 3D 대신 쓰는 2D 지구본)
+    - **공개 자료로 만든 3D 장면**: NASA Blue Marble / Black Marble 지구, ACE·GOES·Suomi NPP 위성 모델, 실제 은하수 지도와 별 목록, CC BY 4.0 구름·태양 표면 텍스처 (압축 비율 기준: `frontend/src/scene/scale.ts`, 출처와 라이선스: `frontend/public/space/CREDITS.md`)
     - **`simplex-noise`**: 태양풍 컬 노이즈 난류 유선, 구름 레이어, 지형 기복, 코로나/오로라 실시간 파동
     - **`gsap` (`ScrollTrigger`) + `lenis`**: 관성 스무스 스크롤, 챕터 카드 스태거 입장 애니메이션, 3D 카메라 Fly-To
     - **`d3-shape`**: Catmull-Rom 부드러운 곡선 스파크라인/영역 차트
   - **공통 기능**: `LIVE 실황` / `G4 폭풍 시뮬레이션` 원클릭 전환, `한국어 / 日本語` 즉시 전환
+
+## 프론트엔드 구조 (`frontend/src`)
+| 폴더 | 역할 |
+| --- | --- |
+| `journey/` | 스크롤로 태양에서 지구까지 따라가는 여정 화면. 챕터(`chapters/`: 첫 화면, 태양, 태양풍, 지구, 영향)와 거리 레일, 스크롤과 장면을 맞추는 `useChapterSync` |
+| `explore/` | 3D 장면을 직접 돌려 보는 탐색 화면의 챕터 이동과 인스펙터 |
+| `scene/` | 3D 장면. 크기와 거리(`scale.ts`), 챕터별 카메라(`cameraRig.ts`), 태양풍·자기권·코로나 고리·위성, 천체 이름표, 3D를 못 쓸 때의 2D 캔버스(`JourneyCanvas.tsx`) |
+| `graphics/` | GLSL 셰이더, 별과 은하수(`sky.ts`), 이미지·모델 불러오기, 세계 지도 데이터 |
+| `components/` | 두 화면이 함께 쓰는 상단 바, 차트, Kp 추이, 예보 확률 막대, 분야별 영향, 텔레메트리 바 |
+| `i18n/` | 한국어·일본어 문구와 한국 시간 표시 함수 |
+| `tokens.css` | 색, 글자 크기, 간격 변수. 색은 이 변수로만 씁니다 |
+
+- **화면 구성**: 한 페이지에 두 가지 보기가 있습니다. `/`는 여정, `/explore`는 자유 탐색입니다.
+- **시간**: 백엔드는 스냅샷의 모든 시각을 UTC로 내려 주고, 화면에는 모두 한국 시간으로 표시합니다.
+- **이미지·모델 출처**: `frontend/public/space/CREDITS.md`에 파일별 출처와 라이선스를 적었습니다.
 
 ## 실행 방법
 
@@ -54,11 +69,6 @@ cd frontend
 npm install
 npm run dev
 ```
-
-## MIC株式会社 면접 어필 포인트
-1. **Java 21 Virtual Threads + 비동기 병렬 처리**: 6개 공공 API를 순차 대신 병렬 호출하고, 엔드포인트별 타임아웃과 부분 성공(`PARTIAL`) 처리를 구현.
-2. **대용량·비정형 공공 데이터 정규화 파이프라인**: 약 50,000건 이상의 관측 시계열 다운샘플링, 결측치 제거, 오타가 섞인 HTML 예보문 정규식 파싱을 백엔드에서 안정적으로 수행.
-3. **실시간 스트리밍 & UX 전환 설계**: `SseEmitter` 실시간 푸시, `LIVE / G4 STORM` 시뮬레이션 전환, `KO / JP` 다국어 전환으로 운영자와 일반 사용자 모두 3초 만에 우주환경 상태를 이해하도록 설계.
 
 ## 개발 워크플로우 (Git & CI)
 - **브랜치 전략 (GitHub Flow)**: `main` 브랜치는 항상 빌드·테스트가 통과하는 상태를 유지하고, 기능 개발 및 개선 작업은 `feat/*`, `fix/*`, `chore/*` 브랜치에서 진행 후 PR을 통해 병합합니다.
