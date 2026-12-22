@@ -1,0 +1,634 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {
+  createAtmosphereMaterial,
+  MAX_SUNSPOTS,
+  createAuroraCurtainMaterial,
+  createCloudMaterial,
+  createCoronaMaterial,
+  createEarthMaterial,
+  createSunPhotosphereMaterial,
+} from '../graphics/shaders';
+import { createSky } from '../graphics/sky';
+import { loadSpaceMaps } from '../graphics/spaceAssets';
+import { translations } from '../i18n/translations';
+import type { Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
+import { createBodyLabels } from './bodyLabels';
+import { type CameraPreset, createCameraRig } from './cameraRig';
+import { createCoronalLoops } from './coronalLoops';
+import { createFieldLines, createMagnetopause } from './magnetosphere';
+import {
+  ACE_POS,
+  EARTH_MODEL_RADIUS,
+  EARTH_POS,
+  EARTH_RADIUS,
+  EARTH_SCALE,
+  GEO_ORBIT,
+  magnetopauseScale,
+  NPP_ORBIT,
+  SUN_MODEL_RADIUS,
+  SUN_POS,
+  SUN_RADIUS,
+  SUN_SCALE,
+} from './scale';
+import { createSolarWind } from './solarWind';
+import { createSpacecraftLoader, type SpacecraftId } from './spacecraft';
+
+export type { CameraPreset };
+
+export interface TooltipInfo {
+  title: string;
+  body: string;
+  metric?: string;
+  x: number;
+  y: number;
+}
+
+interface ObservatorySceneProps {
+  snapshot: SpaceWeatherSnapshot;
+  preset: CameraPreset;
+  lang: Lang;
+  onTooltip: (info: TooltipInfo | null) => void;
+  /**
+   * true (default): OrbitControls drag/zoom are live, for free exploration.
+   * false: the camera only follows `preset`, so wheel and touch scroll the page instead of zooming.
+   */
+  interactive?: boolean;
+  /** Called once when WebGL cannot start, so the parent can swap in a 2D fallback. */
+  onUnavailable?: () => void;
+}
+
+/** How far out the corona is drawn, in solar radii. */
+const CORONA_EXTENT = 3.2;
+
+/**
+ * Angular radius for a drawn sunspot. KASA gives the area change as "증가(150→320)" in millionths of a
+ * hemisphere; the true size would be a speck at this scale, so it is exaggerated but kept in proportion.
+ */
+function sunspotRadius(sizeChange: string, storm: boolean): number {
+  const nums = sizeChange.match(/\d+(?:\.\d+)?/g);
+  const area = nums ? Number(nums[nums.length - 1]) : 100;
+  const r = 0.03 + Math.sqrt(Math.max(area, 0)) * 0.0035;
+  return Math.min(0.13, Math.max(0.04, r)) * (storm ? 1.1 : 1);
+}
+
+function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vector3 {
+  const phi = ((90 - latDeg) * Math.PI) / 180;
+  const theta = ((lonDeg + 180) * Math.PI) / 180;
+  return new THREE.Vector3(
+    -radius * Math.sin(phi) * Math.cos(theta),
+    radius * Math.cos(phi),
+    radius * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+export function ObservatoryScene({
+  snapshot,
+  preset,
+  lang,
+  onTooltip,
+  interactive = true,
+  onUnavailable,
+}: ObservatorySceneProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const [webglError, setWebglError] = useState(false);
+
+  const snapshotRef = useRef(snapshot);
+  const langRef = useRef(lang);
+  const tooltipRef = useRef(onTooltip);
+  const flyToRef = useRef<((p: CameraPreset) => void) | null>(null);
+  const setInteractiveRef = useRef<((on: boolean) => void) | null>(null);
+  const interactiveRef = useRef(interactive);
+  const presetRef = useRef(preset);
+  const unavailableRef = useRef(onUnavailable);
+
+  snapshotRef.current = snapshot;
+  langRef.current = lang;
+  tooltipRef.current = onTooltip;
+  interactiveRef.current = interactive;
+  presetRef.current = preset;
+  unavailableRef.current = onUnavailable;
+
+  useEffect(() => {
+    flyToRef.current?.(preset);
+  }, [preset]);
+
+  useEffect(() => {
+    setInteractiveRef.current?.(interactive);
+  }, [interactive]);
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    } catch {
+      setWebglError(true);
+      unavailableRef.current?.();
+      return;
+    }
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.setClearColor(0x000000, 1);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.02;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
+
+    // Official Three.js OrbitControls
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    const rig = createCameraRig(camera, controls);
+    rig.resize(width, height);
+    rig.cut('overview');
+
+    // a drag takes over from a flight in progress
+    controls.addEventListener('start', rig.cancel);
+
+    const setInteractive = (on: boolean) => {
+      controls.enabled = on;
+      rig.setCentred(on);
+      // let wheel and touch fall through to the page while the story drives the camera
+      renderer.domElement.style.pointerEvents = on ? 'auto' : 'none';
+      renderer.domElement.style.touchAction = on ? 'none' : 'auto';
+    };
+    setInteractive(interactiveRef.current);
+    setInteractiveRef.current = setInteractive;
+
+    flyToRef.current = rig.flyTo;
+    if (presetRef.current !== 'overview') rig.flyTo(presetRef.current);
+
+    // Official Three.js EffectComposer + UnrealBloomPass + OutputPass (restrained physical bloom)
+    const composer = new EffectComposer(renderer);
+    const renderPass = new RenderPass(scene, camera);
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.45, 0.42);
+    const outputPass = new OutputPass();
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+
+    // Lighting: sunlight arrives from the Sun's direction, everything else is a faint fill
+    scene.add(new THREE.AmbientLight(0x6d7480, 0.35));
+    const sunLight = new THREE.DirectionalLight(0xfff0dc, 3.4);
+    sunLight.position.copy(SUN_POS);
+    scene.add(sunLight);
+
+    const sky = createSky(renderer.getPixelRatio());
+    scene.add(sky.group);
+
+    const interactables: THREE.Object3D[] = [];
+
+    // --- SUN GROUP (GLSL 3D Simplex Noise Photosphere + TubeGeometry Flares) ---
+    const sunGroup = new THREE.Group();
+    sunGroup.position.copy(SUN_POS);
+    sunGroup.scale.setScalar(SUN_SCALE);
+    scene.add(sunGroup);
+
+    const sunShaderMat = createSunPhotosphereMaterial();
+    const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4, 128, 96), sunShaderMat);
+    sunMesh.userData = { kind: 'sun' };
+    sunGroup.add(sunMesh);
+    interactables.push(sunMesh);
+
+    const coronaMat = createCoronaMaterial(SUN_RADIUS, SUN_RADIUS * CORONA_EXTENT);
+    const corona = new THREE.Mesh(new THREE.SphereGeometry(SUN_MODEL_RADIUS * CORONA_EXTENT, 64, 48), coronaMat);
+    sunGroup.add(corona);
+
+    const loops = createCoronalLoops();
+    sunGroup.add(loops.group);
+
+    // Sunspot markers group
+    const spotGroup = new THREE.Group();
+    sunGroup.add(spotGroup);
+
+    const rebuildSunspots = (snap: SpaceWeatherSnapshot) => {
+      while (spotGroup.children.length > 0) {
+        const child = spotGroup.children.pop()!;
+        const mesh = child as THREE.Mesh;
+        mesh.geometry?.dispose();
+        (mesh.material as THREE.Material)?.dispose();
+        const idx = interactables.indexOf(child);
+        if (idx >= 0) interactables.splice(idx, 1);
+      }
+      const spots = sunShaderMat.uniforms.uSpots.value as THREE.Vector4[];
+      const list = snap.sunspots.slice(0, MAX_SUNSPOTS);
+      list.forEach((sp, i) => {
+        const lat = (sp.latDeg * Math.PI) / 180;
+        const lon = (sp.lonDeg * Math.PI) / 180;
+        // +x faces the Earth, so heliographic longitude 0 is the centre of the disc as seen from here
+        const dir = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+        const radius = sunspotRadius(sp.sizeChange, snap.mode === 'STORM');
+        spots[i].set(dir.x, dir.y, dir.z, radius);
+
+        // invisible hit target over the drawn spot, for the hover tooltip
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(3.4 * Math.sin(radius) * 1.15, 12, 12),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        marker.position.copy(dir.multiplyScalar(3.4));
+        marker.userData = { kind: 'sunspot', spot: sp };
+        spotGroup.add(marker);
+        interactables.push(marker);
+      });
+      sunShaderMat.uniforms.uSpotCount.value = list.length;
+      loops.rebuild(spots.slice(0, list.length));
+    };
+    rebuildSunspots(snapshotRef.current);
+
+    const wind = createSolarWind(renderer.getPixelRatio());
+    scene.add(wind.group);
+
+    // --- EARTH GROUP (NASA Blue/Black Marble + real clouds + GLSL Fresnel + Volumetric Aurora) ---
+    const earthGroup = new THREE.Group();
+    earthGroup.position.copy(EARTH_POS);
+    earthGroup.scale.setScalar(EARTH_SCALE);
+    scene.add(earthGroup);
+
+    const earthSpinner = new THREE.Group();
+    earthGroup.add(earthSpinner);
+
+    const earthMat = createEarthMaterial();
+    earthMat.uniforms.uSunPos.value.copy(sunGroup.position);
+    const earthMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(2.15, 128, 96),
+      earthMat
+    );
+    earthMesh.userData = { kind: 'earth' };
+    earthSpinner.add(earthMesh);
+    interactables.push(earthMesh);
+
+    // Rotating 3D Cloud Sphere
+    const cloudMat = createCloudMaterial();
+    cloudMat.uniforms.uSunPos.value.copy(sunGroup.position);
+    const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(2.172, 128, 96), cloudMat);
+    earthGroup.add(cloudMesh);
+
+    const spaceMaps = loadSpaceMaps(
+      [
+        { uniforms: [earthMat.uniforms.uDay], file: 'earth-day.webp', flat: [18, 38, 66], srgb: true },
+        { uniforms: [earthMat.uniforms.uNight], file: 'earth-night.webp', flat: [0, 0, 0], srgb: true },
+        { uniforms: [earthMat.uniforms.uNormal], file: 'earth-normal.webp', flat: [128, 128, 255] },
+        { uniforms: [earthMat.uniforms.uWater], file: 'earth-water.webp', flat: [0, 0, 0] },
+        { uniforms: [earthMat.uniforms.uClouds, cloudMat.uniforms.uClouds], file: 'earth-clouds.webp', flat: [0, 0, 0] },
+        { uniforms: [sunShaderMat.uniforms.uSurface], file: 'sun-surface.webp', flat: [128, 128, 128] },
+      ],
+      Math.min(8, renderer.capabilities.getMaxAnisotropy())
+    );
+
+    // GLSL Fresnel Rayleigh Atmosphere Limb
+    const atmoMat = createAtmosphereMaterial();
+    atmoMat.uniforms.uSunPos.value.copy(sunGroup.position);
+    const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(2.36, 96, 64), atmoMat);
+    earthGroup.add(atmoMesh);
+
+    // Jeju Observatory Pin (33.49°N, 126.53°E) in solar orange
+    const jejuPos = latLonToVec3(33.49, 126.53, 2.18);
+    const jejuPin = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 16, 16),
+      new THREE.MeshBasicMaterial({ color: 0xf08c38 })
+    );
+    jejuPin.position.copy(jejuPos);
+    earthSpinner.add(jejuPin);
+    // the pin is true to the island's place but tiny, so hovering gets a roomier target
+    const jejuHit = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 8),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    jejuHit.position.copy(jejuPos);
+    jejuHit.userData = { kind: 'jeju' };
+    earthSpinner.add(jejuHit);
+    interactables.push(jejuHit);
+
+    const jejuHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.075, 0.092, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf08c38, side: THREE.DoubleSide, transparent: true, opacity: 0.82 })
+    );
+    jejuHalo.position.copy(jejuPos.clone().multiplyScalar(1.015));
+    jejuHalo.lookAt(jejuPos.clone().multiplyScalar(2));
+    earthSpinner.add(jejuHalo);
+
+    // opens with East Asia in daylight, facing the viewer
+    earthSpinner.rotation.y = 1.7;
+    cloudMesh.rotation.y = 1.7;
+
+    // Volumetric Polar Aurora Curtains (GLSL CylinderGeometry)
+    const auroraMat = createAuroraCurtainMaterial();
+    const northAurora = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.72, 0.44, 64, 1, true), auroraMat);
+    northAurora.position.y = 2.08;
+    earthGroup.add(northAurora);
+
+    const southAurora = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, 0.44, 64, 1, true), auroraMat);
+    southAurora.position.y = -2.08;
+    earthGroup.add(southAurora);
+
+    const { group: fieldGroup, material: fieldLineMat } = createFieldLines();
+    const { mesh: shieldMesh, material: shieldMat } = createMagnetopause();
+    shieldMesh.userData = { kind: 'shield' };
+    earthGroup.add(fieldGroup, shieldMesh);
+    interactables.push(shieldMesh);
+
+    // --- SPACECRAFT (NASA 3D Resources models) ---
+    // soft studio reflections, so metal and foil read as metal in an otherwise empty scene
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    const envMap = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();
+    scene.environment = envMap;
+    scene.environmentIntensity = 0.35;
+
+    const craft = createSpacecraftLoader();
+    // ACE keeps station at L1, upstream of the Earth, spinning about its Sun-pointing axis
+    const ace = craft.load('ace');
+    ace.group.position.copy(ACE_POS);
+    ace.group.lookAt(sunGroup.position);
+    scene.add(ace.group);
+    // GOES-East hangs over 75.2°W, so it is carried round by the globe itself
+    const goes = craft.load('goes');
+    goes.group.position.copy(latLonToVec3(0, -75.2, GEO_ORBIT * EARTH_MODEL_RADIUS));
+    goes.group.lookAt(0, 0, 0);
+    earthSpinner.add(goes.group);
+    // Suomi NPP circles low over the poles
+    const npp = craft.load('npp');
+    const nppOrbit = new THREE.Group();
+    nppOrbit.rotation.set(0, 0.5, ((98.7 - 90) * Math.PI) / 180);
+    nppOrbit.add(npp.group);
+    earthGroup.add(nppOrbit);
+    interactables.push(ace.hitTarget, goes.hitTarget, npp.hitTarget);
+
+    const labels = createBodyLabels(container, [
+      { id: 'sun', anchor: SUN_POS.clone().add(new THREE.Vector3(0, SUN_RADIUS, 0)), up: true },
+      { id: 'ace', anchor: ACE_POS, up: true },
+      { id: 'earth', anchor: EARTH_POS.clone().add(new THREE.Vector3(0, -EARTH_RADIUS * 1.2, 0)), up: false },
+    ]);
+
+    // Raycasting Hover Tooltips
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2(-2, -2);
+    const pointerPx = { x: 0, y: 0 };
+    const hitNormal = new THREE.Vector3();
+
+    const onPointerMove = (e: PointerEvent) => {
+      // controls and panels lie over the scene; what is behind them is not being pointed at
+      if ((e.target as Element | null)?.closest?.('header, nav, button, a, .explore-ui > *')) {
+        pointerNdc.set(-2, -2);
+        tooltipRef.current(null);
+        return;
+      }
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerPx.x = e.clientX;
+      pointerPx.y = e.clientY;
+      pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+
+    const onResize = () => {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      rig.resize(w, h);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
+    };
+    window.addEventListener('resize', onResize);
+
+    let lastMode = snapshotRef.current.mode;
+    let lastSpotKey = snapshotRef.current.sunspots.map((s) => s.number).join(',');
+    let stormMix = snapshotRef.current.mode === 'STORM' ? 1 : 0;
+    let rafId = 0;
+    let lastTime = performance.now();
+    let elapsed = 0;
+
+    const animate = (now: number) => {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      elapsed += dt;
+
+      const snap = snapshotRef.current;
+      const isStorm = snap.mode === 'STORM' || snap.overallLevel === 'SEVERE';
+      const targetStormMix = isStorm ? 1 : 0;
+      stormMix += (targetStormMix - stormMix) * 0.06;
+
+      const kpNorm = Math.min(1, snap.geomagnetic.kpCurrent / 9);
+      const speedNorm = Math.max(0, Math.min(1, (snap.solarWind.bulkSpeed - 250) / 700));
+
+      const spotKey = snap.sunspots.map((s) => s.number).join(',');
+      if (snap.mode !== lastMode || spotKey !== lastSpotKey) {
+        lastMode = snap.mode;
+        lastSpotKey = spotKey;
+        rebuildSunspots(snap);
+      }
+
+      // Shader uniforms live update
+      sunShaderMat.uniforms.uTime.value = elapsed;
+      sunShaderMat.uniforms.uStormMix.value = stormMix;
+
+      atmoMat.uniforms.uStormMix.value = stormMix;
+      earthMat.uniforms.uStormMix.value = stormMix;
+      coronaMat.uniforms.uTime.value = elapsed;
+      coronaMat.uniforms.uStormMix.value = stormMix;
+
+      auroraMat.uniforms.uTime.value = elapsed;
+      auroraMat.uniforms.uKp.value = kpNorm;
+      auroraMat.uniforms.uStormMix.value = stormMix;
+      const auroraScale = 0.94 + kpNorm * 0.28;
+      northAurora.scale.set(auroraScale, 0.85 + kpNorm * 0.85, auroraScale);
+      southAurora.scale.set(auroraScale, 0.85 + kpNorm * 0.85, auroraScale);
+
+      fieldLineMat.uniforms.uTime.value = elapsed;
+      fieldLineMat.uniforms.uStormMix.value = stormMix;
+      fieldLineMat.uniforms.uKp.value = kpNorm;
+      const squeeze = magnetopauseScale(kpNorm);
+      fieldGroup.scale.set(squeeze, 1 - kpNorm * 0.18, 1 - kpNorm * 0.18);
+      shieldMesh.scale.setScalar(squeeze);
+
+      bloomPass.strength = 0.42 + stormMix * 0.24;
+
+      loops.material.uniforms.uTime.value = elapsed;
+      loops.material.uniforms.uStormMix.value = stormMix;
+
+      wind.color.setHex(isStorm ? 0xee6644 : speedNorm > 0.45 ? 0xf0b05c : 0x7ab8ee);
+
+      shieldMat.uniforms.uColor.value.setHex(isStorm ? 0xee6644 : 0x7ab8ee);
+      shieldMat.uniforms.uOpacity.value = isStorm ? 0.45 : 0.2;
+
+      // Rotations
+      earthSpinner.rotation.y += dt * 0.055;
+      cloudMesh.rotation.y += dt * 0.062;
+      earthMat.uniforms.uCloudShift.value = (earthSpinner.rotation.y - cloudMesh.rotation.y) / (Math.PI * 2);
+      const jejuPulse = 1 + Math.sin(elapsed * 4) * 0.35;
+      jejuHalo.scale.set(jejuPulse, jejuPulse, 1);
+
+      // Spacecraft
+      ace.group.rotateZ(dt * 0.35);
+      const nppAng = 0.9 + elapsed * 0.32;
+      npp.group.position.set(0, Math.sin(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS, Math.cos(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS);
+      npp.group.lookAt(earthGroup.position);
+
+      controls.update();
+      rig.update();
+      const farOut = THREE.MathUtils.smoothstep(camera.position.distanceTo(EARTH_POS), 12, 50);
+      // from far away the lines crowd into a few pixels and would hide the Earth
+      fieldLineMat.uniforms.uOpacity.value = 1 - farOut * 0.75;
+      const viewH = renderer.domElement.clientHeight;
+      wind.update(dt, 2.4 + speedNorm * 9, squeeze, camera, viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
+      labels.update(
+        camera,
+        renderer.domElement.clientWidth,
+        viewH,
+        THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 28, 52),
+        translations[langRef.current].v2.bodies
+      );
+
+      // Raycasting hover tooltip
+      if (pointerNdc.x >= -1 && pointerNdc.x <= 1) {
+        raycaster.setFromCamera(pointerNdc, camera);
+        // The magnetopause wraps a large part of the view, so it answers only while exploring, only when
+        // nothing else is hit, and only near its silhouette, which is the part that is drawn.
+        const all = raycaster.intersectObjects(interactables, false);
+        const solid = all.filter((h) => h.object.userData.kind !== 'shield');
+        const hits = solid.length
+          ? solid
+          : all.filter(
+              (h) =>
+                interactiveRef.current &&
+                h.face &&
+                Math.abs(
+                  hitNormal.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(raycaster.ray.direction)
+                ) < 0.5
+            );
+        if (hits.length > 0) {
+          const obj = hits[0].object;
+          const t = translations[langRef.current].v2.tooltip;
+          const kind = obj.userData.kind;
+          let info: TooltipInfo | null = null;
+          if (kind === 'sun') {
+            const spotLabel =
+              langRef.current === 'ja'
+                ? `黒点 ${snap.sunspots.length}個`
+                : `흑점 ${snap.sunspots.length}개`;
+            info = {
+              title: t.sun,
+              body: t.sunDesc,
+              metric: `${spotLabel} / ${snap.solarWind.bulkSpeed.toFixed(0)} km/s`,
+              x: pointerPx.x,
+              y: pointerPx.y,
+            };
+          } else if (kind === 'sunspot') {
+            const sp = obj.userData.spot;
+            info = {
+              title: `${t.sunspot} ${sp.number} (${sp.location})`,
+              body: `${sp.sizeChange} / ${sp.magneticChange}`,
+              x: pointerPx.x,
+              y: pointerPx.y,
+            };
+          } else if (kind === 'earth') {
+            info = {
+              title: t.earth,
+              body: t.earthDesc,
+              metric: `Kp ${snap.geomagnetic.kpCurrent.toFixed(1)} / Kk ${snap.geomagnetic.kkCurrent.toFixed(1)}`,
+              x: pointerPx.x,
+              y: pointerPx.y,
+            };
+          } else if (kind === 'shield') {
+            info = {
+              title: t.shield,
+              body: t.shieldDesc,
+              metric: `G1 ${snap.probabilities.days[0]?.g1 ?? 0}%`,
+              x: pointerPx.x,
+              y: pointerPx.y,
+            };
+          } else if (kind === 'jeju') {
+            info = {
+              title: t.jeju,
+              body: t.jejuDesc,
+              metric: `F ${snap.jejuMagnetism.totalF.toFixed(1)} nT`,
+              x: pointerPx.x,
+              y: pointerPx.y,
+            };
+          } else if (kind === 'satellite') {
+            const id = obj.userData.id as SpacecraftId;
+            info = {
+              title: t.craft[id].name,
+              body: t.craft[id].desc,
+              metric:
+                id === 'ace'
+                  ? `${snap.solarWind.bulkSpeed.toFixed(0)} km/s`
+                  : `${t.satelliteImpact} ${translations[langRef.current].impact[snap.sectorImpacts.satellite] ?? ''}`,
+              x: pointerPx.x,
+              y: pointerPx.y,
+            };
+          }
+          renderer.domElement.style.cursor = info ? 'pointer' : 'grab';
+          tooltipRef.current(info);
+        } else {
+          renderer.domElement.style.cursor = 'grab';
+          tooltipRef.current(null);
+        }
+      }
+
+      composer.render();
+      rafId = requestAnimationFrame(animate);
+    };
+
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      rig.dispose();
+      labels.dispose();
+      sky.dispose();
+      wind.dispose();
+      flyToRef.current = null;
+      setInteractiveRef.current = null;
+      controls.removeEventListener('start', rig.cancel);
+      controls.dispose();
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('resize', onResize);
+      spaceMaps.dispose();
+      craft.dispose();
+      envMap.dispose();
+      cloudMat.dispose();
+      shieldMat.dispose();
+      loops.dispose();
+      sunShaderMat.dispose();
+      coronaMat.dispose();
+      earthMat.dispose();
+      atmoMat.dispose();
+      auroraMat.dispose();
+      fieldLineMat.dispose();
+      composer.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  if (webglError) {
+    return (
+      <div className="webgl-fallback">
+        <p>WebGL 3D context is unavailable in this browser environment.</p>
+      </div>
+    );
+  }
+
+  return <div ref={mountRef} className="observatory-canvas" />;
+}

@@ -1,10 +1,10 @@
-import { Globe, Orbit, RefreshCw, Sparkles, Zap } from 'lucide-react';
+import { Globe, RefreshCw, Zap } from 'lucide-react';
 import { LEVEL_COLORS, translations } from '../i18n/translations';
-import type { Lang, OverallLevel, VariantId, ViewMode } from '../types/spaceWeather';
+import type { Lang, OverallLevel, ViewKind, ViewMode } from '../types/spaceWeather';
 
 interface TopNavProps {
-  variant: VariantId;
-  onChangeVariant: (v: VariantId) => void;
+  view: ViewKind;
+  onChangeView: (v: ViewKind) => void;
   mode: ViewMode;
   onChangeMode: (m: ViewMode) => void;
   lang: Lang;
@@ -16,8 +16,8 @@ interface TopNavProps {
 }
 
 export function TopNav({
-  variant,
-  onChangeVariant,
+  view,
+  onChangeView,
   mode,
   onChangeMode,
   lang,
@@ -28,78 +28,89 @@ export function TopNav({
   overallLevel,
 }: TopNavProps) {
   const t = translations[lang];
-  const levelColor = overallLevel ? LEVEL_COLORS[overallLevel] : '#38f2c2';
+  const levelColor = overallLevel ? LEVEL_COLORS[overallLevel] : 'var(--color-accent-2)';
 
   return (
     <header className="top-nav">
       <div className="top-nav__brand">
-        <span className="brand-orb" style={{ background: levelColor, boxShadow: `0 0 18px ${levelColor}` }} />
-        <div>
-          <div className="brand-title">SOLARIS</div>
-          <div className="brand-sub">{t.brandSub}</div>
+        <span className="brand-mark" style={{ background: levelColor }} aria-hidden="true" />
+        <div className="brand-copy">
+          <span className="brand-title">SOLARIS</span>
+          <span className="brand-sub">{t.brandSub}</span>
         </div>
-        <span className={`sse-pill ${sseConnected ? 'is-live' : ''}`} title={sseConnected ? t.sseLive : t.sseWait}>
-          <span className="sse-dot" />
-          {sseConnected ? 'SSE' : '...'}
+        <span
+          className={`sse-status ${sseConnected ? 'is-live' : ''}`}
+          role="status"
+          aria-label={sseConnected ? t.sseLive : t.sseWait}
+          title={sseConnected ? t.sseLive : t.sseWait}
+        >
+          {sseConnected ? t.sseLiveShort : t.sseWait}
         </span>
       </div>
 
-      <nav className="top-nav__tabs" aria-label="Prototype Variant Switcher">
+      <nav className="top-nav__tabs" aria-label={lang === 'ja' ? '表示切替' : '보기 전환'}>
         <button
           type="button"
-          className={`tab-btn ${variant === 'v1' ? 'is-active' : ''}`}
-          onClick={() => onChangeVariant('v1')}
+          className={`tab-btn ${view === 'guide' ? 'is-active' : ''}`}
+          aria-pressed={view === 'guide'}
+          onClick={() => onChangeView('guide')}
         >
-          <Sparkles size={14} />
-          <span>{t.navV1}</span>
+          {t.navGuide}
         </button>
         <button
           type="button"
-          className={`tab-btn ${variant === 'v2' ? 'is-active' : ''}`}
-          onClick={() => onChangeVariant('v2')}
+          className={`tab-btn ${view === 'explore' ? 'is-active' : ''}`}
+          aria-pressed={view === 'explore'}
+          onClick={() => onChangeView('explore')}
         >
-          <Orbit size={14} />
-          <span>{t.navV2}</span>
+          {t.navExplore}
         </button>
       </nav>
 
       <div className="top-nav__controls">
-        <div className="segmented">
+        <div className="segmented" role="group" aria-label="Data mode">
           <button
             type="button"
             className={`seg-btn ${mode === 'live' ? 'is-live-active' : ''}`}
+            aria-pressed={mode === 'live'}
             onClick={() => onChangeMode('live')}
           >
-            {t.modeLive}
+            <span className="label-long">{t.modeLive}</span>
+            <span className="label-short" aria-hidden="true">LIVE</span>
           </button>
           <button
             type="button"
             className={`seg-btn ${mode === 'storm' ? 'is-storm-active' : ''}`}
+            aria-pressed={mode === 'storm'}
             onClick={() => onChangeMode('storm')}
           >
-            <Zap size={12} />
-            <span>{t.modeStorm}</span>
+            <Zap size={12} aria-hidden="true" />
+            <span className="label-long">{t.modeStorm}</span>
+            <span className="label-short" aria-hidden="true">G4</span>
           </button>
         </div>
 
         <button
           type="button"
-          className="icon-pill"
+          className="ctrl-btn"
           onClick={() => onChangeLang(lang === 'ko' ? 'ja' : 'ko')}
-          title="Switch Language"
+          aria-label="Switch Language"
         >
-          <Globe size={13} />
-          <span>{lang === 'ko' ? '日本語' : '한국어'}</span>
+          <Globe size={13} aria-hidden="true" />
+          <span className="label-long">{lang === 'ko' ? '日本語' : '한국어'}</span>
+          <span className="label-short" aria-hidden="true">{lang === 'ko' ? 'JA' : 'KO'}</span>
         </button>
 
         <button
           type="button"
-          className="icon-pill"
+          className="ctrl-btn ctrl-btn--icon"
           onClick={onRefresh}
           disabled={refreshing}
+          aria-busy={refreshing}
+          aria-label={t.refresh}
           title={t.refresh}
         >
-          <RefreshCw size={13} className={refreshing ? 'spin' : ''} />
+          <RefreshCw size={13} className={refreshing ? 'spin' : ''} aria-hidden="true" />
         </button>
       </div>
     </header>

@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  --display-stretch: 125%;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(72% 0.15 27); --color-success: oklch(76% 0.13 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+}
+
+/* SOLARIS project tokens: alert levels are data semantics */
+:root {
+  --color-level-calm: var(--magnetosphere);
+  --color-level-watch: oklch(84% 0.13 95);
+  --color-level-warning: oklch(76% 0.16 55);
+  --color-level-severe: oklch(68% 0.21 25);
+  --color-severe-wash: oklch(24% 0.09 20);
+  --nav-height: 56px;
+  --hit: 44px;
+  --text-display: clamp(2.75rem, 5.2vw, 4.5rem);
+  --text-section: clamp(1.75rem, 2.6vw, 2.375rem);
+  --text-fig: clamp(3.5rem, 7vw, 6.5rem);
+  --text-fig-s: clamp(1.75rem, 2.8vw, 2.5rem);
+  --text-title: 1.125rem;
+}
+
+
+/*
+ * Journey palette. The page is the space between the Sun and the Earth:
+ * the accent runs from photosphere amber at the Sun to magnetosphere cyan at the Earth,
+ * driven by --journey (0 at the top of the story, 1 at the end).
+ */
+:root {
+  --void: #04060b;
+  --corona: #eee8dd;
+  --corona-2: #c9c4bb;
+  --haze: #8e95a3;
+  --photosphere: #f0a43a;
+  --magnetosphere: #6cc6e8;
+  --journey: 0;
+  --journey-accent: color-mix(in oklab, var(--photosphere), var(--magnetosphere) calc(var(--journey) * 100%));
+
+  --color-paper: var(--void);
+  /* raised steps are the sky with a little sunlight on it, never a second hue */
+  --color-paper-2: color-mix(in oklab, var(--void) 95%, var(--corona));
+  --color-paper-3: color-mix(in oklab, var(--void) 89%, var(--corona));
+  --color-accent-ink: var(--void);
+  --color-ink: var(--corona);
+  --color-ink-2: var(--corona-2);
+  --color-muted: var(--haze);
+  --color-rule: rgb(238 232 221 / 0.12);
+  --color-rule-2: rgb(238 232 221 / 0.24);
+  --color-paper-bar: rgb(4 6 11 / 0.82);
+  --sky-panel: rgb(4 6 11 / 0.8);
+
+  --font-body: "IBM Plex Sans KR", "IBM Plex Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-figure: "Mona Sans", var(--font-body);
+  --display-weight: 500;
+  --tracking-display: -0.02em;
+}
+:lang(ja) { --font-body: "IBM Plex Sans JP", "IBM Plex Sans KR", ui-sans-serif, system-ui, sans-serif; }
+
+/* former Midnight accents, now drawn from the journey palette (magnetosphere cyan) */
+:root {
+  --color-accent: var(--magnetosphere);
+  --color-accent-2: color-mix(in oklab, var(--magnetosphere) 62%, var(--void));
+  --color-focus: color-mix(in oklab, var(--magnetosphere) 70%, var(--corona));
+  --shadow-card: 0 24px 48px -24px rgb(0 0 0 / 0.7);
+  --rule-hair: 1px;
+}

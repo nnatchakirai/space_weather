@@ -19,9 +19,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,7 +39,6 @@ public class KasaApiClient {
 	private static final Logger log = LoggerFactory.getLogger(KasaApiClient.class);
 	private static final double MISSING_VALUE_THRESHOLD = -90000.0;
 	private static final int MAX_TREND_POINTS = 30;
-	private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
 	private final String baseUrl;
 	private final Duration requestTimeout;
@@ -128,7 +126,7 @@ public class KasaApiClient {
 		}
 
 		String overallLevel = computeOverallLevel(geo.kpCurrent(), geo.kkCurrent(), solarWind.bulkSpeed(), probs);
-		String fetchedAt = ZonedDateTime.now(KST).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+		String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
 
 		return new SpaceWeatherSnapshotDto(
 				"LIVE",
@@ -217,7 +215,7 @@ public class KasaApiClient {
 					parseIntSafe(p.path("G2MD" + d).asText("0"))
 			));
 		}
-		return new ProbabilitiesDto(p.path("date").asText(""), days);
+		return new ProbabilitiesDto(KasaTimes.kstStampToUtc(p.path("date").asText("")), days);
 	}
 
 	private SolarWindDto parseSolarWind(JsonNode root) {

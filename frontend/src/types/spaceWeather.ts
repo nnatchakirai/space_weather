@@ -1,6 +1,7 @@
 export type ViewMode = 'live' | 'storm';
 export type Lang = 'ko' | 'ja';
-export type VariantId = 'v1' | 'v2';
+/** guide: the scroll journey drives the camera; explore: the visitor flies the 3D scene freely */
+export type ViewKind = 'guide' | 'explore';
 export type OverallLevel = 'CALM' | 'WATCH' | 'WARNING' | 'SEVERE';
 export type ImpactLevel = 'LOW' | 'MODERATE' | 'HIGH';
 

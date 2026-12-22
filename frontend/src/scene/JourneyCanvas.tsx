@@ -127,13 +127,15 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     document.addEventListener('mouseleave', onMouseLeave);
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
     let lastTime = performance.now();
     let elapsed = 0;
     let lastHoveredId: string | null = null;
 
     const frame = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = reducedMotion ? rawDt * 0.08 : rawDt;
       lastTime = now;
       elapsed += dt;
 
@@ -147,7 +149,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       const densityNorm = clamp01(snap.solarWind.protonDensity / 50);
       const mouse = mouseRef.current;
 
-      // Background cosmic gradient
+      // the same near-black sky as the 3D scene
       const bgGrad = ctx.createRadialGradient(
         width * lerp(0.28, 0.52, p),
         height * 0.5,
@@ -157,23 +159,23 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         Math.max(width, height) * 0.92
       );
       if (isStorm) {
-        bgGrad.addColorStop(0, '#2c0c1f');
-        bgGrad.addColorStop(0.45, '#12081d');
-        bgGrad.addColorStop(1, '#04050e');
+        bgGrad.addColorStop(0, '#170b0d');
+        bgGrad.addColorStop(0.5, '#0d0709');
+        bgGrad.addColorStop(1, '#060407');
       } else {
-        bgGrad.addColorStop(0, '#0d1f3e');
-        bgGrad.addColorStop(0.5, '#070f21');
-        bgGrad.addColorStop(1, '#03060f');
+        bgGrad.addColorStop(0, '#0a0c12');
+        bgGrad.addColorStop(0.5, '#06080d');
+        bgGrad.addColorStop(1, '#04060b');
       }
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
       // Stars with parallax
       for (const s of stars) {
-        const px = ((s.x * width - mouse.nx * s.depth * 28) + width) % width;
-        const py = ((s.y * height - mouse.ny * s.depth * 20 - p * s.depth * 130) + height) % height;
+        const px = ((s.x * width - mouse.nx * s.depth * 24) + width) % width;
+        const py = ((s.y * height - mouse.ny * s.depth * 18 - p * s.depth * 120) + height) % height;
         const twinkle = 0.45 + 0.55 * Math.sin(elapsed * (1.2 + s.depth) + s.phase);
-        ctx.fillStyle = `rgba(218, 235, 255, ${(twinkle * (0.35 + s.depth * 0.52)).toFixed(3)})`;
+        ctx.fillStyle = `rgba(235, 228, 218, ${(twinkle * (0.28 + s.depth * 0.42)).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(px, py, s.size, 0, Math.PI * 2);
         ctx.fill();
@@ -185,12 +187,14 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       const wEarth = smoothstep(0.56, 0.7, p) * (1 - smoothstep(0.8, 0.92, p));
       const wImpact = smoothstep(0.78, 0.92, p);
 
-      let sunX = width * 0.14;
-      let sunY = height * 0.52;
+      // on the opening screen both bodies sit in the upper half, clear of the headline
+      const lineY = height * lerp(0.28, 0.52, smoothstep(0.03, 0.2, p));
+      let sunX = width * 0.21;
+      let sunY = lineY;
       let sunR = Math.min(width, height) * 0.16;
 
       let earthX = width * 0.8;
-      let earthY = height * 0.52;
+      let earthY = lineY;
       let earthR = Math.min(width, height) * 0.095;
 
       sunX = lerp(sunX, width * 0.3, wSun);
@@ -219,10 +223,10 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       // --- 1. SIMPLEX CURL-NOISE SOLAR WIND PARTICLES ---
       const activeCount = Math.floor(lerp(150, particles.length, Math.max(densityNorm, wWind * 0.92)));
       const windColor = isStorm
-        ? { r: 255, g: 98, b: 92 }
+        ? { r: 238, g: 102, b: 68 }
         : speedNorm > 0.45
-          ? { r: 255, g: 198, b: 94 }
-          : { r: 68, g: 226, b: 255 };
+          ? { r: 240, g: 176, b: 92 }
+          : { r: 122, g: 184, b: 238 };
 
       const windStartX = sunX + sunR * 0.68;
       const windEndX = earthX - earthR * 0.35;
@@ -300,17 +304,17 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
 
       // --- 2. SUN WITH SIMPLEX-NOISE CORONA FILAMENTS ---
       if (sunX + sunR * 2.3 > 0) {
-        const coronaR = sunR * (isStorm ? 2.2 : 1.9);
+        const coronaR = sunR * (isStorm ? 2.1 : 1.75);
         const corona = ctx.createRadialGradient(sunX, sunY, sunR * 0.72, sunX, sunY, coronaR);
         if (isStorm) {
-          corona.addColorStop(0, 'rgba(255, 198, 128, 0.94)');
-          corona.addColorStop(0.28, 'rgba(255, 72, 76, 0.56)');
-          corona.addColorStop(0.65, 'rgba(182, 24, 68, 0.14)');
+          corona.addColorStop(0, 'rgba(246, 174, 112, 0.85)');
+          corona.addColorStop(0.28, 'rgba(238, 102, 68, 0.45)');
+          corona.addColorStop(0.65, 'rgba(156, 48, 28, 0.12)');
           corona.addColorStop(1, 'rgba(0, 0, 0, 0)');
         } else {
-          corona.addColorStop(0, 'rgba(255, 228, 158, 0.88)');
-          corona.addColorStop(0.26, 'rgba(255, 146, 46, 0.44)');
-          corona.addColorStop(0.65, 'rgba(210, 75, 25, 0.1)');
+          corona.addColorStop(0, 'rgba(248, 206, 146, 0.78)');
+          corona.addColorStop(0.26, 'rgba(240, 140, 56, 0.36)');
+          corona.addColorStop(0.65, 'rgba(184, 86, 30, 0.08)');
           corona.addColorStop(1, 'rgba(0, 0, 0, 0)');
         }
         ctx.fillStyle = corona;
@@ -326,15 +330,15 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         for (let i = 0; i <= steps; i++) {
           const ang = (i / steps) * Math.PI * 2;
           const n = noise3D(Math.cos(ang) * 2.2, Math.sin(ang) * 2.2, elapsed * (isStorm ? 0.85 : 0.35));
-          const rad = sunR * (1.03 + Math.abs(n) * (isStorm ? 0.24 : 0.12));
+          const rad = sunR * (1.03 + Math.abs(n) * (isStorm ? 0.22 : 0.1));
           const x = Math.cos(ang) * rad;
           const y = Math.sin(ang) * rad;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.closePath();
-        ctx.strokeStyle = isStorm ? 'rgba(255, 92, 108, 0.42)' : 'rgba(255, 198, 92, 0.32)';
-        ctx.lineWidth = isStorm ? 4 : 2.5;
+        ctx.strokeStyle = isStorm ? 'rgba(238, 102, 68, 0.42)' : 'rgba(240, 176, 92, 0.30)';
+        ctx.lineWidth = isStorm ? 3 : 1.8;
         ctx.stroke();
 
         // Flare prominence arcs
@@ -343,13 +347,13 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
           const ang = (i / arcCount) * Math.PI * 2 + elapsed * (isStorm ? 0.14 : 0.05);
           const n = noise3D(i * 1.3, 0.5, elapsed * 0.6);
           const pulse = 1 + n * (isStorm ? 0.22 : 0.1);
-          ctx.strokeStyle = isStorm ? 'rgba(255, 110, 92, 0.65)' : 'rgba(255, 188, 84, 0.38)';
-          ctx.lineWidth = isStorm ? 2.4 : 1.5;
+          ctx.strokeStyle = isStorm ? 'rgba(238, 102, 68, 0.60)' : 'rgba(240, 152, 72, 0.36)';
+          ctx.lineWidth = isStorm ? 2.0 : 1.3;
           ctx.beginPath();
           ctx.moveTo(Math.cos(ang - 0.18) * sunR * 0.96, Math.sin(ang - 0.18) * sunR * 0.96);
           ctx.quadraticCurveTo(
-            Math.cos(ang) * sunR * (isStorm ? 1.44 : 1.24) * pulse,
-            Math.sin(ang) * sunR * (isStorm ? 1.44 : 1.24) * pulse,
+            Math.cos(ang) * sunR * (isStorm ? 1.4 : 1.22) * pulse,
+            Math.sin(ang) * sunR * (isStorm ? 1.4 : 1.22) * pulse,
             Math.cos(ang + 0.18) * sunR * 0.96,
             Math.sin(ang + 0.18) * sunR * 0.96
           );
@@ -366,16 +370,16 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
           sunY,
           sunR
         );
-        sunBody.addColorStop(0, '#fff7cf');
-        sunBody.addColorStop(0.38, isStorm ? '#ffaa44' : '#ffcf5c');
-        sunBody.addColorStop(0.76, isStorm ? '#ee3b2c' : '#ea6a1f');
-        sunBody.addColorStop(1, isStorm ? '#8c0f24' : '#8e280d');
+        sunBody.addColorStop(0, '#fae9c8');
+        sunBody.addColorStop(0.38, isStorm ? '#f08c38' : '#e8b366');
+        sunBody.addColorStop(0.76, isStorm ? '#c84226' : '#c65e1f');
+        sunBody.addColorStop(1, isStorm ? '#5c1810' : '#5e230d');
         ctx.fillStyle = sunBody;
         ctx.beginPath();
         ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Hoverable Sunspots from real KASA API
+        // Hoverable Sunspots from real KASA API (square crosshair marker)
         let foundHover: HoveredSpot | null = null;
         for (const spot of snap.sunspots) {
           const latRad = (spot.latDeg * Math.PI) / 180;
@@ -383,19 +387,15 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
           const sx = sunX + Math.cos(latRad) * Math.sin(lonRad) * sunR * 0.82;
           const sy = sunY - Math.sin(latRad) * sunR * 0.82;
 
-          const pulseR = 6 + Math.sin(elapsed * 3.5 + Number(spot.number)) * 2.5 + wSun * 5;
-          ctx.fillStyle = 'rgba(42, 10, 4, 0.82)';
-          ctx.beginPath();
-          ctx.arc(sx, sy, Math.max(4, sunR * 0.032), 0, Math.PI * 2);
-          ctx.fill();
+          const boxSize = 8 + Math.sin(elapsed * 3.0 + Number(spot.number)) * 1.5 + wSun * 4;
+          ctx.fillStyle = 'rgba(28, 12, 6, 0.86)';
+          ctx.fillRect(sx - 3, sy - 3, 6, 6);
 
-          ctx.strokeStyle = isStorm ? '#ff4d6d' : '#fff0b3';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(sx, sy, pulseR + sunR * 0.02, 0, Math.PI * 2);
-          ctx.stroke();
+          ctx.strokeStyle = isStorm ? '#ee6644' : '#f08c38';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(sx - boxSize, sy - boxSize, boxSize * 2, boxSize * 2);
 
-          if (mouse.active && Math.hypot(mouse.x - sx, mouse.y - sy) < Math.max(20, pulseR + 12)) {
+          if (mouse.active && Math.hypot(mouse.x - sx, mouse.y - sy) < Math.max(20, boxSize + 10)) {
             foundHover = { spot, x: sx, y: sy };
           }
         }
@@ -414,10 +414,10 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       if (earthX - earthR * 2.4 < width) {
         const shieldCompression = lerp(2.15, 1.48, kpNorm);
         const auroraColor = isStorm
-          ? 'rgba(255, 77, 148, 0.78)'
+          ? 'rgba(238, 102, 68, 0.72)'
           : kpNorm > 0.45
-            ? 'rgba(251, 191, 36, 0.65)'
-            : 'rgba(56, 242, 194, 0.7)';
+            ? 'rgba(240, 176, 92, 0.62)'
+            : 'rgba(122, 184, 238, 0.68)';
 
         // Magnetosphere bow shock & dipole loops
         ctx.save();
@@ -427,13 +427,13 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         for (let l = 1; l <= 4; l++) {
           const factor = 1 + l * (isStorm ? 0.24 : 0.3);
           const rxFront = earthR * shieldCompression * (0.58 + l * 0.14);
-          const wobble = noise3D(l * 0.9, 0.2, elapsed * (isStorm ? 1.1 : 0.45)) * (isStorm ? 12 : 4);
+          const wobble = noise3D(l * 0.9, 0.2, elapsed * (isStorm ? 1.1 : 0.45)) * (isStorm ? 10 : 3);
           const ry = earthR * factor + wobble;
 
           ctx.strokeStyle = isStorm
-            ? `rgba(255, 92, 132, ${(0.52 - l * 0.08).toFixed(2)})`
-            : `rgba(64, 210, 255, ${(0.45 - l * 0.07).toFixed(2)})`;
-          ctx.lineWidth = l === 1 ? 1.9 : 1.15;
+            ? `rgba(238, 102, 68, ${(0.48 - l * 0.08).toFixed(2)})`
+            : `rgba(122, 184, 238, ${(0.42 - l * 0.07).toFixed(2)})`;
+          ctx.lineWidth = l === 1 ? 1.5 : 1.0;
 
           ctx.beginPath();
           ctx.ellipse(-rxFront * 0.16, flexY * 0.25, rxFront, ry, 0, Math.PI * 0.52, Math.PI * 1.48);
@@ -448,17 +448,16 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         }
         ctx.restore();
 
-        // Atmospheric Fresnel halo
-        const atmo = ctx.createRadialGradient(earthX, earthY, earthR * 0.88, earthX, earthY, earthR * 1.38);
-        atmo.addColorStop(0, isStorm ? 'rgba(255, 85, 130, 0.56)' : 'rgba(65, 195, 255, 0.52)');
+        // Subtle atmospheric limb halo
+        const atmo = ctx.createRadialGradient(earthX, earthY, earthR * 0.92, earthX, earthY, earthR * 1.28);
+        atmo.addColorStop(0, isStorm ? 'rgba(238, 102, 68, 0.38)' : 'rgba(122, 184, 238, 0.36)');
         atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = atmo;
         ctx.beginPath();
-        ctx.arc(earthX, earthY, earthR * 1.38, 0, Math.PI * 2);
+        ctx.arc(earthX, earthY, earthR * 1.28, 0, Math.PI * 2);
         ctx.fill();
 
         // d3-geo Orthographic real-continent globe
-        // Rotate gently; focus Korea/Jeju toward the viewer on Earth chapter
         const centerLon = lerp(-126.5 + Math.sin(elapsed * 0.14) * 24, -126.5, wEarth * 0.7);
         const centerLat = lerp(-24, -30, wEarth);
         globeProjection
@@ -466,7 +465,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
           .scale(earthR)
           .rotate([centerLon + (mouse.nx * -10), centerLat + (mouse.ny * 6), 0]);
 
-        // Ocean sphere fill
+        // Deep slate-navy ocean sphere fill
         const eGrad = ctx.createRadialGradient(
           earthX - earthR * 0.42,
           earthY - earthR * 0.22,
@@ -475,9 +474,9 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
           earthY,
           earthR
         );
-        eGrad.addColorStop(0, '#1e69b8');
-        eGrad.addColorStop(0.5, '#0e3678');
-        eGrad.addColorStop(1, '#051029');
+        eGrad.addColorStop(0, '#1a314a');
+        eGrad.addColorStop(0.55, '#102033');
+        eGrad.addColorStop(1, '#0a121c');
         ctx.fillStyle = eGrad;
         ctx.beginPath();
         ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
@@ -486,39 +485,39 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         // Graticule lines
         ctx.beginPath();
         globePath(graticule);
-        ctx.strokeStyle = 'rgba(120, 200, 255, 0.14)';
+        ctx.strokeStyle = 'rgba(122, 184, 238, 0.14)';
         ctx.lineWidth = 0.7;
         ctx.stroke();
 
-        // Real continents from world-atlas TopoJSON
+        // Real continents from world-atlas TopoJSON (muted slate)
         ctx.beginPath();
         globePath(land);
-        ctx.fillStyle = isStorm ? 'rgba(42, 74, 96, 0.85)' : 'rgba(28, 128, 114, 0.82)';
+        ctx.fillStyle = isStorm ? 'rgba(62, 52, 50, 0.88)' : 'rgba(54, 68, 82, 0.88)';
         ctx.fill();
-        ctx.strokeStyle = isStorm ? 'rgba(255, 130, 165, 0.5)' : 'rgba(82, 232, 210, 0.55)';
-        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = isStorm ? 'rgba(238, 102, 68, 0.55)' : 'rgba(122, 184, 238, 0.55)';
+        ctx.lineWidth = 0.9;
         ctx.stroke();
 
         // Crisp rim highlight
         ctx.beginPath();
         ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
-        ctx.strokeStyle = isStorm ? 'rgba(255, 100, 145, 0.65)' : 'rgba(92, 212, 255, 0.62)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = isStorm ? 'rgba(238, 102, 68, 0.65)' : 'rgba(122, 184, 238, 0.58)';
+        ctx.lineWidth = 1.2;
         ctx.stroke();
 
         // Polar Aurora undulating curtains (simplex-noise)
         ctx.save();
         ctx.translate(earthX, earthY);
         ctx.strokeStyle = auroraColor;
-        ctx.lineWidth = lerp(2.8, 6.8, kpNorm);
-        ctx.shadowColor = isStorm ? '#ff4d94' : '#38f2c2';
-        ctx.shadowBlur = isStorm ? 24 : 14;
+        ctx.lineWidth = lerp(2.2, 5.2, kpNorm);
+        ctx.shadowColor = isStorm ? '#ee6644' : '#7ab8ee';
+        ctx.shadowBlur = isStorm ? 12 : 6;
 
         for (const pole of [-1, 1]) {
           ctx.beginPath();
           for (let i = 0; i <= 48; i++) {
             const ang = (i / 48) * Math.PI * 2;
-            const wave = noise3D(Math.cos(ang) * 2, pole * 2, elapsed * (1.2 + kpNorm * 2)) * (2 + kpNorm * 7);
+            const wave = noise3D(Math.cos(ang) * 2, pole * 2, elapsed * (1.2 + kpNorm * 2)) * (2 + kpNorm * 6);
             const ax = Math.cos(ang) * (earthR * 0.42 + wave);
             const ay = pole * earthR * 0.78 + Math.sin(ang) * (earthR * 0.1 + wave * 0.25);
             if (i === 0) ctx.moveTo(ax, ay);
@@ -529,36 +528,55 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         }
         ctx.restore();
 
-        // Projected Jeju Observatory pin (only when on front hemisphere)
+        // Projected Jeju Observatory square crosshair pin (solar orange)
         const rot = globeProjection.rotate();
         const centerGeo: [number, number] = [-rot[0], -rot[1]];
         if (geoDistance(JEJU_LONLAT, centerGeo) < Math.PI / 2 - 0.05) {
           const jejuXY = globeProjection(JEJU_LONLAT);
           if (jejuXY) {
             const [jx, jy] = jejuXY;
-            const ringR = 5 + ((elapsed * 18) % 20);
-            ctx.strokeStyle = `rgba(56, 242, 194, ${(1 - ringR / 26).toFixed(2)})`;
-            ctx.lineWidth = 1.6;
+            const boxHalf = 6 + ((elapsed * 10) % 10);
+            ctx.strokeStyle = `rgba(240, 140, 56, ${(1 - (boxHalf - 6) / 10).toFixed(2)})`;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(jx - boxHalf, jy - boxHalf, boxHalf * 2, boxHalf * 2);
+
+            ctx.strokeStyle = '#f08c38';
+            ctx.lineWidth = 1;
             ctx.beginPath();
-            ctx.arc(jx, jy, ringR, 0, Math.PI * 2);
+            ctx.moveTo(jx - 9, jy);
+            ctx.lineTo(jx - 4, jy);
+            ctx.moveTo(jx + 4, jy);
+            ctx.lineTo(jx + 9, jy);
+            ctx.moveTo(jx, jy - 9);
+            ctx.lineTo(jx, jy - 4);
+            ctx.moveTo(jx, jy + 4);
+            ctx.lineTo(jx, jy + 9);
             ctx.stroke();
-            ctx.fillStyle = '#38f2c2';
-            ctx.beginPath();
-            ctx.arc(jx, jy, 4.2, 0, Math.PI * 2);
-            ctx.fill();
+
+            ctx.fillStyle = '#f08c38';
+            ctx.fillRect(jx - 2.5, jy - 2.5, 5, 5);
           }
         }
       }
 
-      // Subtle cursor magnetic reticle
+      // Precision 1px instrument crosshair reticle
       if (mouse.active) {
-        const probeGrad = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 96);
-        probeGrad.addColorStop(0, isStorm ? 'rgba(255,77,109,0.14)' : 'rgba(56,242,194,0.10)');
-        probeGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = probeGrad;
+        const mx = mouse.x;
+        const my = mouse.y;
+        const gap = 6;
+        const arm = 18;
+        ctx.strokeStyle = isStorm ? 'rgba(238, 102, 68, 0.45)' : 'rgba(240, 140, 56, 0.38)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(mouse.x, mouse.y, 96, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(mx - arm, my);
+        ctx.lineTo(mx - gap, my);
+        ctx.moveTo(mx + gap, my);
+        ctx.lineTo(mx + arm, my);
+        ctx.moveTo(mx, my - arm);
+        ctx.lineTo(mx, my - gap);
+        ctx.moveTo(mx, my + gap);
+        ctx.lineTo(mx, my + arm);
+        ctx.stroke();
       }
 
       rafId = requestAnimationFrame(frame);
