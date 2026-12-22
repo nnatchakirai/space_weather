@@ -524,3 +524,9 @@ html:has(.unified-root) { scroll-padding-top: 0; }
   .unified-root .align-right .instrument-sheet { margin-right: 0; }
   .hero-foot { display: none; }
 }
+
+/* mid-width windows: the text column covers more of the scene, so the scrim reaches further */
+@media (min-width: 781px) and (max-width: 1280px) {
+  .unified-root .j-section.align-right::before { background: linear-gradient(to left, rgb(4 6 11 / 0.92) 0%, rgb(4 6 11 / 0.78) 55%, rgb(4 6 11 / 0.3) 80%, transparent 100%); }
+  .unified-root .j-section.align-left::before { background: linear-gradient(to right, rgb(4 6 11 / 0.92) 0%, rgb(4 6 11 / 0.78) 55%, rgb(4 6 11 / 0.3) 80%, transparent 100%); }
+}
