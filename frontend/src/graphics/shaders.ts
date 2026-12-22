@@ -230,14 +230,17 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
 
 /**
  * Earth lit by the actual Sun position: a soft day/night terminator, sun glint on the oceans only,
- * a dim night side with city light, and a thin blue scattering rim on the day side.
- * `uLandMask` is the bump map, where land is bright and the ocean near black.
+ * city lights on the night side and a thin blue scattering rim on the day side.
+ * Starts on the procedural albedo; `setEarthImagery` swaps in the NASA Blue Marble set once it loads.
  */
 export function createEarthMaterial(albedo: THREE.Texture, landMask: THREE.Texture): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uAlbedo: { value: albedo },
-      uLandMask: { value: landMask },
+      uDay: { value: albedo },
+      uNight: { value: albedo },
+      uOcean: { value: landMask },
+      uNormal: { value: null },
+      uImagery: { value: 0 },
       uSunPos: { value: new THREE.Vector3() },
       uStormMix: { value: 0 },
     },
@@ -254,46 +257,91 @@ export function createEarthMaterial(albedo: THREE.Texture, landMask: THREE.Textu
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uAlbedo;
-      uniform sampler2D uLandMask;
+      uniform sampler2D uDay;
+      uniform sampler2D uNight;
+      uniform sampler2D uOcean;
+      uniform sampler2D uNormal;
+      uniform float uImagery;
       uniform vec3 uSunPos;
       uniform float uStormMix;
       varying vec2 vUv;
       varying vec3 vNormalW;
       varying vec3 vPosW;
+
+      // tangent-free normal mapping from screen-space derivatives (as in three.js normalmap_pars)
+      vec3 perturbNormal(vec3 pos, vec3 n, vec3 mapN) {
+        vec3 q0 = dFdx(pos);
+        vec3 q1 = dFdy(pos);
+        vec2 st0 = dFdx(vUv);
+        vec2 st1 = dFdy(vUv);
+        vec3 q1perp = cross(q1, n);
+        vec3 q0perp = cross(n, q0);
+        vec3 T = q1perp * st0.x + q0perp * st1.x;
+        vec3 B = q1perp * st0.y + q0perp * st1.y;
+        float det = max(dot(T, T), dot(B, B));
+        float scale = det == 0.0 ? 0.0 : inversesqrt(det);
+        return normalize(T * (mapN.x * scale) + B * (mapN.y * scale) + n * mapN.z);
+      }
+
       void main() {
         vec3 N = normalize(vNormalW);
         vec3 L = normalize(uSunPos - vPosW);
         vec3 V = normalize(cameraPosition - vPosW);
-        vec3 albedo = texture2D(uAlbedo, vUv).rgb;
-        float land = smoothstep(0.08, 0.2, texture2D(uLandMask, vUv).r);
+        vec3 albedo = texture2D(uDay, vUv).rgb;
+
+        // imagery: the specular map is white over water; procedural: the bump map is bright over land
+        float water = uImagery > 0.5
+          ? texture2D(uOcean, vUv).r
+          : 1.0 - smoothstep(0.08, 0.2, texture2D(uOcean, vUv).r);
+
+        vec3 Nm = N;
+        if (uImagery > 0.5) {
+          vec3 mapN = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
+          mapN.xy *= 0.9;
+          Nm = perturbNormal(vPosW, N, mapN);
+        }
 
         float ndl = dot(N, L);
+        float ndlRelief = dot(Nm, L);
         float day = smoothstep(-0.12, 0.22, ndl);
-        vec3 lit = albedo * (0.05 + 1.35 * max(ndl, 0.0));
+        vec3 lit = albedo * (0.04 + 1.05 * max(mix(ndl, ndlRelief, 1.0 - water), 0.0));
 
-        // sun glint on water
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 70.0) * (1.0 - land) * day;
-        lit += vec3(1.0, 0.86, 0.66) * spec * 0.9;
+        float spec = pow(max(dot(N, H), 0.0), 60.0) * water * day;
+        lit += vec3(1.0, 0.88, 0.7) * spec * 0.75;
 
-        // night side: the warm city pixels painted into the albedo glow, everything else stays dark
-        float warm = clamp((albedo.r - albedo.b) * 3.0 - 0.2, 0.0, 1.0) * land;
-        vec3 night = albedo * 0.12 + vec3(1.0, 0.7, 0.35) * warm * 0.55;
+        vec3 lights = uImagery > 0.5
+          ? texture2D(uNight, vUv).rgb * vec3(1.0, 0.82, 0.55) * 1.6
+          : vec3(1.0, 0.7, 0.35) * clamp((albedo.r - albedo.b) * 3.0 - 0.2, 0.0, 1.0) * (1.0 - water) * 0.55;
+        vec3 night = albedo * 0.025 + lights;
 
         vec3 color = mix(night, lit, day);
 
-        // thin Rayleigh rim on the day side, warming through the terminator
         float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6);
         vec3 sky = mix(vec3(0.35, 0.62, 1.0), vec3(1.0, 0.55, 0.4), uStormMix);
         float twilight = smoothstep(-0.25, 0.1, ndl) * (1.0 - smoothstep(0.1, 0.45, ndl));
-        color += sky * rim * (0.15 + 0.85 * day) * 0.75;
-        color += vec3(1.0, 0.5, 0.25) * rim * twilight * 0.35;
+        color += sky * rim * (0.15 + 0.85 * day) * 0.7;
+        color += vec3(1.0, 0.5, 0.25) * rim * twilight * 0.3;
 
         gl_FragColor = vec4(color, 1.0);
       }
     `,
   });
+}
+
+export interface EarthImagery {
+  day: THREE.Texture;
+  night: THREE.Texture;
+  ocean: THREE.Texture;
+  normal: THREE.Texture;
+}
+
+export function setEarthImagery(mat: THREE.ShaderMaterial, img: EarthImagery) {
+  mat.uniforms.uDay.value = img.day;
+  mat.uniforms.uNight.value = img.night;
+  mat.uniforms.uOcean.value = img.ocean;
+  mat.uniforms.uNormal.value = img.normal;
+  mat.uniforms.uImagery.value = 1;
 }
 
 export function createAtmosphereMaterial(): THREE.ShaderMaterial {
