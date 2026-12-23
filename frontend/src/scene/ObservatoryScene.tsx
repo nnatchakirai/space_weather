@@ -40,7 +40,9 @@ import {
   SUN_RADIUS,
   SUN_SCALE,
 } from './scale';
+import { createSanta } from './santa';
 import { createSolarWind } from './solarWind';
+import { createStarlink } from './starlink';
 import { createSpacecraftLoader, type SpacecraftId } from './spacecraft';
 
 export type { CameraPreset };
@@ -343,6 +345,13 @@ export function ObservatoryScene({
     const southAurora = new THREE.Mesh(auroraRing, auroraMat);
     magneticAxis.add(northAurora, southAurora);
 
+    const swarm = createStarlink(renderer.getPixelRatio());
+    earthAxis.add(swarm.group);
+
+    const santa = createSanta();
+    santa.group.position.copy(EARTH_POS);
+    scene.add(santa.group);
+
     const { group: fieldGroup, material: fieldLineMat } = createFieldLines();
     const { mesh: shieldMesh, material: shieldMat } = createMagnetopause();
     shieldMesh.userData = { kind: 'shield' };
@@ -504,6 +513,10 @@ export function ObservatoryScene({
       const farOut = THREE.MathUtils.smoothstep(camera.position.distanceTo(EARTH_POS), 12, 50);
       // from far away the lines crowd into a few pixels and would hide the Earth
       fieldLineMat.uniforms.uOpacity.value = 1 - farOut * 0.75;
+      // Two small surprises near the Earth. Neither is announced and neither reacts to the pointer.
+      const earthDistance = camera.position.distanceTo(EARTH_POS);
+      swarm.update(dt, interactiveRef.current ? earthDistance : Infinity, EARTH_RADIUS);
+      santa.update(dt, earthDistance);
       const viewH = renderer.domElement.clientHeight;
       wind.update(dt, 2.4 + speedNorm * 9, squeeze, camera, viewH / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
       labels.update(
@@ -613,6 +626,8 @@ export function ObservatoryScene({
       labels.dispose();
       sky.dispose();
       wind.dispose();
+      swarm.dispose();
+      santa.dispose();
       flyToRef.current = null;
       setInteractiveRef.current = null;
       controls.removeEventListener('start', rig.cancel);

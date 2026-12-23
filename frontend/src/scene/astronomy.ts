@@ -50,6 +50,11 @@ function sunAzimuth(date: Date): number {
   return Math.atan2(-sun.z, sun.x);
 }
 
+/** Turn about the Earth's axis that points local +x at the March equinox, where satellite orbits are measured from. */
+export function equinoxTurn(date: Date): number {
+  return sunAzimuth(date) - sunRightAscension(date);
+}
+
 /** How far the globe has turned about its own axis, so that the side facing the Sun is the one in daylight now. */
 export function earthSpin(date: Date): number {
   return sunAzimuth(date) - subsolarLongitude(date) * RAD;
