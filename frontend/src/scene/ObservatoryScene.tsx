@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { MAGNETIC_POLE, earthPole, sunOrientation } from './astronomy';
+import { drawnSpots } from './sunspots';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -66,17 +68,6 @@ interface ObservatorySceneProps {
 
 /** How far out the corona is drawn, in solar radii. */
 const CORONA_EXTENT = 3.2;
-
-/**
- * Angular radius for a drawn sunspot. KASA gives the area change as "증가(150→320)" in millionths of a
- * hemisphere; the true size would be a speck at this scale, so it is exaggerated but kept in proportion.
- */
-function sunspotRadius(sizeChange: string, storm: boolean): number {
-  const nums = sizeChange.match(/\d+(?:\.\d+)?/g);
-  const area = nums ? Number(nums[nums.length - 1]) : 100;
-  const r = 0.03 + Math.sqrt(Math.max(area, 0)) * 0.0035;
-  return Math.min(0.13, Math.max(0.04, r)) * (storm ? 1.1 : 1);
-}
 
 function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vector3 {
   const phi = ((90 - latDeg) * Math.PI) / 180;
@@ -194,6 +185,7 @@ export function ObservatoryScene({
     const interactables: THREE.Object3D[] = [];
 
     // --- SUN GROUP (GLSL 3D Simplex Noise Photosphere + TubeGeometry Flares) ---
+    const today = new Date();
     const sunGroup = new THREE.Group();
     sunGroup.position.copy(SUN_POS);
     sunGroup.scale.setScalar(SUN_SCALE);
@@ -202,7 +194,11 @@ export function ObservatoryScene({
     const sunShaderMat = createSunPhotosphereMaterial();
     const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4, 128, 96), sunShaderMat);
     sunMesh.userData = { kind: 'sun' };
-    sunGroup.add(sunMesh);
+    // the Sun's own axis for today's date; the corona outside it follows the scene
+    const sunAxis = new THREE.Group();
+    sunAxis.quaternion.copy(sunOrientation(today));
+    sunGroup.add(sunAxis);
+    sunAxis.add(sunMesh);
     interactables.push(sunMesh);
 
     const coronaMat = createCoronaMaterial(SUN_RADIUS, SUN_RADIUS * CORONA_EXTENT);
@@ -210,11 +206,11 @@ export function ObservatoryScene({
     sunGroup.add(corona);
 
     const loops = createCoronalLoops();
-    sunGroup.add(loops.group);
+    sunAxis.add(loops.group);
 
     // Sunspot markers group
     const spotGroup = new THREE.Group();
-    sunGroup.add(spotGroup);
+    sunAxis.add(spotGroup);
 
     const rebuildSunspots = (snap: SpaceWeatherSnapshot) => {
       while (spotGroup.children.length > 0) {
@@ -227,26 +223,28 @@ export function ObservatoryScene({
       }
       const spots = sunShaderMat.uniforms.uSpots.value as THREE.Vector4[];
       const list = snap.sunspots.slice(0, MAX_SUNSPOTS);
-      list.forEach((sp, i) => {
-        const lat = (sp.latDeg * Math.PI) / 180;
-        const lon = (sp.lonDeg * Math.PI) / 180;
-        // +x faces the Earth, so heliographic longitude 0 is the centre of the disc as seen from here
-        const dir = new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-        const radius = sunspotRadius(sp.sizeChange, snap.mode === 'STORM');
-        spots[i].set(dir.x, dir.y, dir.z, radius);
+      const leaders: THREE.Vector4[] = [];
+      let drawn = 0;
+      list.forEach((sp) => {
+        const { leader, members } = drawnSpots(sp);
+        members.forEach((m) => spots[drawn++].copy(m));
+        leaders.push(leader);
 
-        // invisible hit target over the drawn spot, for the hover tooltip
+        // invisible hit target over the whole group, for the hover tooltip
         const marker = new THREE.Mesh(
-          new THREE.SphereGeometry(3.4 * Math.sin(radius) * 1.15, 12, 12),
+          new THREE.SphereGeometry(SUN_MODEL_RADIUS * Math.sin(leader.w * 1.9), 12, 12),
           new THREE.MeshBasicMaterial({ visible: false })
         );
-        marker.position.copy(dir.multiplyScalar(3.4));
+        const middle = new THREE.Vector3(leader.x, leader.y, leader.z).add(
+          new THREE.Vector3(members[1].x, members[1].y, members[1].z)
+        );
+        marker.position.copy(middle.normalize().multiplyScalar(SUN_MODEL_RADIUS));
         marker.userData = { kind: 'sunspot', spot: sp };
         spotGroup.add(marker);
         interactables.push(marker);
       });
-      sunShaderMat.uniforms.uSpotCount.value = list.length;
-      loops.rebuild(spots.slice(0, list.length));
+      sunShaderMat.uniforms.uSpotCount.value = drawn;
+      loops.rebuild(leaders);
     };
     rebuildSunspots(snapshotRef.current);
 
@@ -259,11 +257,19 @@ export function ObservatoryScene({
     earthGroup.scale.setScalar(EARTH_SCALE);
     scene.add(earthGroup);
 
+    // Everything that turns with the Earth or orbits over its equator or poles hangs from the tilted axis.
+    // The magnetopause stays on earthGroup: the solar wind shapes it, not the axis.
+    const pole = earthPole(today);
+    const earthAxis = new THREE.Group();
+    earthAxis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pole);
+    earthGroup.add(earthAxis);
+
     const earthSpinner = new THREE.Group();
-    earthGroup.add(earthSpinner);
+    earthAxis.add(earthSpinner);
 
     const earthMat = createEarthMaterial();
     earthMat.uniforms.uSunPos.value.copy(sunGroup.position);
+    earthMat.uniforms.uAxis.value.copy(pole);
     const earthMesh = new THREE.Mesh(
       new THREE.SphereGeometry(2.15, 128, 96),
       earthMat
@@ -276,7 +282,7 @@ export function ObservatoryScene({
     const cloudMat = createCloudMaterial();
     cloudMat.uniforms.uSunPos.value.copy(sunGroup.position);
     const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(2.172, 128, 96), cloudMat);
-    earthGroup.add(cloudMesh);
+    earthAxis.add(cloudMesh);
 
     const spaceMaps = loadSpaceMaps(
       [
@@ -326,15 +332,19 @@ export function ObservatoryScene({
     earthSpinner.rotation.y = 1.7;
     cloudMesh.rotation.y = 1.7;
 
-    // Volumetric Polar Aurora Curtains (GLSL CylinderGeometry)
+    // Volumetric Polar Aurora Curtains (GLSL CylinderGeometry), around the magnetic poles
+    const magneticPole = latLonToVec3(MAGNETIC_POLE.lat, MAGNETIC_POLE.lon, 1);
+    const magneticAxis = new THREE.Group();
+    magneticAxis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), magneticPole);
+    earthSpinner.add(magneticAxis);
     const auroraMat = createAuroraCurtainMaterial();
     const northAurora = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.72, 0.44, 64, 1, true), auroraMat);
     northAurora.position.y = 2.08;
-    earthGroup.add(northAurora);
+    magneticAxis.add(northAurora);
 
     const southAurora = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, 0.44, 64, 1, true), auroraMat);
     southAurora.position.y = -2.08;
-    earthGroup.add(southAurora);
+    magneticAxis.add(southAurora);
 
     const { group: fieldGroup, material: fieldLineMat } = createFieldLines();
     const { mesh: shieldMesh, material: shieldMat } = createMagnetopause();
@@ -368,7 +378,7 @@ export function ObservatoryScene({
     const nppOrbit = new THREE.Group();
     nppOrbit.rotation.set(0, 0.5, ((98.7 - 90) * Math.PI) / 180);
     nppOrbit.add(npp.group);
-    earthGroup.add(nppOrbit);
+    earthAxis.add(nppOrbit);
     interactables.push(ace.hitTarget, goes.hitTarget, npp.hitTarget);
 
     const labels = createBodyLabels(container, [
@@ -410,7 +420,7 @@ export function ObservatoryScene({
     window.addEventListener('resize', onResize);
 
     let lastMode = snapshotRef.current.mode;
-    let lastSpotKey = snapshotRef.current.sunspots.map((s) => s.number).join(',');
+    let lastSpotKey = snapshotRef.current.sunspots.map((s) => `${s.number}${s.location}${s.sizeChange}`).join(',');
     let stormMix = snapshotRef.current.mode === 'STORM' ? 1 : 0;
     let rafId = 0;
     let lastTime = performance.now();
@@ -429,7 +439,7 @@ export function ObservatoryScene({
       const kpNorm = Math.min(1, snap.geomagnetic.kpCurrent / 9);
       const speedNorm = Math.max(0, Math.min(1, (snap.solarWind.bulkSpeed - 250) / 700));
 
-      const spotKey = snap.sunspots.map((s) => s.number).join(',');
+      const spotKey = snap.sunspots.map((s) => `${s.number}${s.location}${s.sizeChange}`).join(',');
       if (snap.mode !== lastMode || spotKey !== lastSpotKey) {
         lastMode = snap.mode;
         lastSpotKey = spotKey;
@@ -473,6 +483,10 @@ export function ObservatoryScene({
       earthSpinner.rotation.y += dt * 0.055;
       cloudMesh.rotation.y += dt * 0.062;
       earthMat.uniforms.uCloudShift.value = (earthSpinner.rotation.y - cloudMesh.rotation.y) / (Math.PI * 2);
+      fieldLineMat.uniforms.uPole.value
+        .copy(magneticPole)
+        .applyQuaternion(earthSpinner.quaternion)
+        .applyQuaternion(earthAxis.quaternion);
       const jejuPulse = 1 + Math.sin(elapsed * 4) * 0.35;
       jejuHalo.scale.set(jejuPulse, jejuPulse, 1);
 

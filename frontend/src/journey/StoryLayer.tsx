@@ -10,6 +10,7 @@ import { ImpactChapter } from './chapters/ImpactChapter';
 import { SunChapter } from './chapters/SunChapter';
 import { WindChapter } from './chapters/WindChapter';
 import { type ChapterId, isChapterId } from './chapters';
+import { CHAPTER_LINE, useSectionSnap } from './useSectionSnap';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -73,24 +74,24 @@ export function StoryLayer({
         onUpdate: (self) => callbacks.current.onProgress(self.progress),
       });
 
-      // a chapter is "on screen" while it crosses the middle of the viewport
+      // a chapter is "on screen" once it covers 80% of the viewport, the same line the scroll snap uses
       gsap.utils.toArray<HTMLElement>('.j-section').forEach((section) => {
         const id = section.id;
         if (!isChapterId(id)) return;
         ScrollTrigger.create({
           trigger: section,
-          start: 'top center',
-          end: 'bottom center',
+          start: `top ${CHAPTER_LINE}`,
+          end: `bottom ${CHAPTER_LINE}`,
           onToggle: (self) => {
             if (self.isActive) callbacks.current.onChapterChange(id);
           },
         });
       });
 
-      // inside the Earth chapter, the camera moves on to Jeju once its block reaches the middle
+      // inside the Earth chapter, the camera moves on to Jeju on the same line
       ScrollTrigger.create({
         trigger: '#jeju',
-        start: 'top center',
+        start: `top ${CHAPTER_LINE}`,
         end: 'bottom top',
         onToggle: (self) => callbacks.current.onJejuChange(self.isActive),
       });
@@ -99,11 +100,11 @@ export function StoryLayer({
         gsap.utils.toArray<HTMLElement>('.instrument-sheet').forEach((sheet) => {
           gsap.fromTo(
             sheet,
-            { y: 20 },
+            { y: 32 },
             {
               y: 0,
-              duration: 0.45,
-              ease: 'power2.out',
+              duration: 0.95,
+              ease: 'power3.out',
               scrollTrigger: { trigger: sheet, start: 'top 88%', toggleActions: 'play none none none' },
             }
           );
@@ -124,6 +125,8 @@ export function StoryLayer({
       lenisRef.current = null;
     };
   }, []);
+
+  useSectionSnap(lenisRef, paused);
 
   useEffect(() => {
     if (paused) lenisRef.current?.stop();

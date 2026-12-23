@@ -1,11 +1,19 @@
 import { Sparkline } from '../../components/Charts';
-import { translations } from '../../i18n/translations';
+import { formatKst, translations } from '../../i18n/translations';
 import type { ChapterProps } from './types';
 
 export function WindChapter({ snapshot, lang }: ChapterProps) {
   const t = translations[lang];
   const isStorm = snapshot.mode === 'STORM';
   const windSpeeds = snapshot.solarWind.trend.map((pt) => pt.speed);
+  const imf = snapshot.interplanetaryMag;
+  const bzColor =
+    imf && imf.bz <= -10
+      ? 'var(--color-level-severe)'
+      : imf && imf.bz <= -5
+        ? 'var(--color-level-warning)'
+        : 'var(--color-accent)';
+  const bzText = imf ? `${imf.bz > 0 ? '+' : ''}${imf.bz.toFixed(1)} nT` : '';
 
   return (
     <section id="wind" className="j-section align-left">
@@ -48,6 +56,36 @@ export function WindChapter({ snapshot, lang }: ChapterProps) {
             unit=" km/s"
           />
         </div>
+
+        {imf?.observedAt && (
+          <div className="jeju-section">
+            <div className="chart-title">{t.v1.wind.imfTitle}</div>
+            <div className="jeju-total">
+              <span>{t.v1.wind.imfBz}</span>
+              <strong
+                className="measure"
+                style={{ color: imf.bz <= -5 ? bzColor : undefined }}
+              >
+                {bzText}
+              </strong>
+            </div>
+            <div className="jeju-axes measure">
+              <span>Bt <b>{imf.bt.toFixed(1)}</b> nT</span>
+              <span>Bx <b>{imf.bx.toFixed(1)}</b></span>
+              <span>By <b>{imf.by.toFixed(1)}</b></span>
+              {imf.source && <span>{imf.source}</span>}
+              <span>{formatKst(imf.observedAt)}</span>
+            </div>
+            <p className="micro-hint">{t.v1.wind.imfHint}</p>
+            <div className="chart-title">{t.v1.wind.imfTrendTitle}</div>
+            <Sparkline
+              values={imf.trend.map((pt) => pt.bz)}
+              color={bzColor}
+              height={48}
+              unit=" nT"
+            />
+          </div>
+        )}
       </article>
     </section>
   );

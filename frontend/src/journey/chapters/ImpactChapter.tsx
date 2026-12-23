@@ -1,4 +1,5 @@
 import { Zap } from 'lucide-react';
+import { Sparkline } from '../../components/Charts';
 import { ForecastProbBars } from '../../components/ForecastProbBars';
 import { SectorImpactList } from '../../components/SectorImpactList';
 import { formatKst, getHeroNarrative, translations } from '../../i18n/translations';
@@ -8,6 +9,8 @@ export function ImpactChapter({ snapshot, lang, onChangeMode }: ChapterProps) {
   const t = translations[lang];
   const isStorm = snapshot.mode === 'STORM';
   const forecastTime = formatKst(snapshot.probabilities.updatedAt);
+  const outlook = snapshot.outlook27;
+  const outlookRange = outlook.length >= 2 ? `${outlook[0].date} ~ ${outlook[outlook.length - 1].date}` : '';
 
   return (
     <section id="impact" className="j-section j-impact">
@@ -61,10 +64,39 @@ export function ImpactChapter({ snapshot, lang, onChangeMode }: ChapterProps) {
             </button>
           </div>
         </div>
+
+        {outlook.length >= 2 && (
+          <div className="outlook-section">
+            <div className="outlook-head">
+              <span className="chart-title">{t.v1.impact.outlookTitle}</span>
+              <span className="micro-hint measure">{outlookRange}</span>
+            </div>
+            <div className="outlook-grid">
+              <div>
+                <div className="chart-title">{t.v1.impact.outlookKp}</div>
+                <Sparkline
+                  values={outlook.map((pt) => pt.maxKp)}
+                  color={isStorm ? 'var(--color-level-severe)' : 'var(--color-accent)'}
+                  height={52}
+                />
+              </div>
+              <div>
+                <div className="chart-title">{t.v1.impact.outlookFlux}</div>
+                <Sparkline
+                  values={outlook.map((pt) => pt.flux)}
+                  color={isStorm ? 'var(--color-level-warning)' : 'var(--photosphere)'}
+                  height={52}
+                  decimals={0}
+                />
+                <p className="micro-hint">{t.v1.impact.outlookFluxHint}</p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       <footer className="site-footer">
-        <strong className="site-footer__mast">SOLARIS</strong>
+        <strong className="site-footer__mast">PARKER</strong>
         <div className="site-footer__lines">
           <span>{t.v1.footerSource}</span>
           <span>{t.v1.footerImagery}</span>
