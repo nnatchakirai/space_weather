@@ -1,9 +1,11 @@
-# SOLARIS — 우주환경센터(KASA) 실시간 인터랙티브 시각화 웹 플랫폼
+# PARKER — 우주환경센터(KASA) 실시간 인터랙티브 시각화 웹 플랫폼
 
 [![CI](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml/badge.svg)](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml)
 
-우주항공청 우주환경센터(`https://spaceweather.kasa.go.kr/api/`)의 실시간 공공 Open API를 수집·정제·캐싱하여, **마우스 커서 및 스크롤 물리 모션**으로 직관적으로 보여주는 웹 플랫폼입니다.  
+우주항공청 우주환경센터(`https://spaceweather.kasa.go.kr/api/`)의 실시간 공공 Open API와 NOAA SWPC의 행성간 자기장(IMF) 자료를 수집·정제·캐싱하여, **마우스 커서 및 스크롤 물리 모션**으로 직관적으로 보여주는 웹 플랫폼입니다.  
 태양에서 지구까지 스크롤로 따라가는 **여정 화면** 하나에, 같은 3D 장면을 직접 조작하는 **탐색 모드**를 함께 담았습니다.
+
+화면 사용법은 [사용자 매뉴얼](docs/USER_MANUAL.md)을 보세요.
 
 ## 주요 URL
 - **여정 (기본 화면)**: `http://localhost:5173/` (챕터 주소: `/#sun`, `/#wind`, `/#earth`, `/#jeju`, `/#impact`)
@@ -19,7 +21,7 @@
 - **Backend (`backend/`)**
   - **Java 21 + Virtual Threads (`spring.threads.virtual.enabled=true`)**
   - **Spring Boot 3.5.16** (`Web`, `Data JPA`, `Validation`)
-  - **`CompletableFuture` + `HttpClient` 병렬 수집**: 6개 KASA 공공 API 비동기 동시 호출 및 개별 장애 격리
+  - **`CompletableFuture` + `HttpClient` 병렬 수집**: KASA 공공 API 8개와 NOAA SWPC 행성간 자기장(IMF) API 1개를 비동기로 동시 호출 및 개별 장애 격리
   - **데이터 정제·다운샘플링**: 결측치(`-99999.0`) 필터링, 제주 1초 주기 관측자료(약 50,400건) 및 ACE 태양풍(약 1,246건) 균등 샘플링, 비정형 HTML(`day3`) 안전 정규식 파싱
   - **H2 SQL 스냅샷 저장**: 수집 시점별 요약 지표 영속화 (`/h2-console`)
   - **Server-Sent Events (`SseEmitter`)**: 주기 갱신 시 브라우저 실시간 푸시

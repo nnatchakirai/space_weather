@@ -20,8 +20,8 @@ const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Overview shows everything, held in the upper half so the words get the lower one; each chapter closes in on its own subject. */
 const SHOTS: Record<CameraPreset, Shot> = {
   overview: { target: v(-28, 0, 0), offset: v(25.5, 12, 88), slide: [0, 0.14], minDistance: 4 },
-  // from the Earth's side, so the Earth-facing disc and its spots are in view
-  sun: { target: SUN_POS.clone(), offset: v(37, 7, 13), slide: [-0.26, 0], minDistance: 15 },
+  // almost along the line from the Earth, so spots sit on the disc where an observer here would see them
+  sun: { target: SUN_POS.clone(), offset: v(38.8, 5.5, 7), slide: [-0.26, 0], minDistance: 15 },
   // just sunward of ACE, looking past it at the small, distant Earth
   wind: { target: ACE_POS.clone(), offset: v(-0.62, 0.13, 0.3), slide: [0.04, 0.02], minDistance: 0.25 },
   // the sunlit half, with the night side and its city lights at the edge
@@ -34,7 +34,7 @@ const MAX_DISTANCE = 150;
 const FRAMED_ASPECT = 1.6;
 /** Extra step back for the overview while exploring, where panels cover both sides of the screen. */
 const EXPLORE_BACK = 1.4;
-const FLIGHT_SECONDS = 2;
+const FLIGHT_SECONDS = 3.2;
 
 /** Flies between shots that differ a hundredfold in distance. */
 export function createCameraRig(camera: THREE.PerspectiveCamera, controls: OrbitControls) {
@@ -81,7 +81,8 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
     flight = gsap.to(run, {
       t: 1,
       duration: FLIGHT_SECONDS,
-      ease: 'power2.inOut',
+      // power3 leaves slowly and lands slowly: the camera reads as something with mass
+      ease: 'power3.inOut',
       onUpdate: () => {
         const { t } = run;
         // Distance changes by ratio, which the eye reads as steady zoom. The target moves in step with it,

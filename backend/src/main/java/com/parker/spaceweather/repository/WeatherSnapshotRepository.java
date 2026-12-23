@@ -1,6 +1,6 @@
-package com.solaris.spaceweather.repository;
+package com.parker.spaceweather.repository;
 
-import com.solaris.spaceweather.domain.WeatherSnapshotEntity;
+import com.parker.spaceweather.domain.WeatherSnapshotEntity;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 

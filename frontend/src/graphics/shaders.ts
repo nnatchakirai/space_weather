@@ -66,15 +66,21 @@ float fbm(vec3 p) {
 `;
 
 export const MAX_SUNSPOTS = 16;
+/** Each reported region is drawn as a leader, a follower and a pore. */
+export const MAX_DRAWN_SPOTS = MAX_SUNSPOTS * 3;
 
 /**
  * Photosphere textured from solar imagery, with live granulation, limb darkening and real sunspots.
  * `uSurface` is filled by `loadSpaceMaps`.
  * Spots are drawn in the shader from `uSpots` (xyz = unit direction in the Sun's frame, w = angular radius):
  * a dark umbra, a filamented penumbra and bright faculae around them that stand out toward the limb.
+ *
+ * The surface moves the way the real one does, sped up to be seen: granules boil, plasma streams sideways, and
+ * the equator overtakes the poles (Snodgrass & Ulrich 1990). Spots hold the position KASA reports, so motion is
+ * shown relative to them, the frame that turns with the spots.
  */
 export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
-  const spots = Array.from({ length: MAX_SUNSPOTS }, () => new THREE.Vector4(0, 1, 0, 0));
+  const spots = Array.from({ length: MAX_DRAWN_SPOTS }, () => new THREE.Vector4(0, 1, 0, 0));
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
@@ -98,7 +104,7 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
-      #define MAX_SPOTS ${MAX_SUNSPOTS}
+      #define MAX_SPOTS ${MAX_DRAWN_SPOTS}
       uniform float uTime;
       uniform float uStormMix;
       uniform vec4 uSpots[MAX_SPOTS];
@@ -117,6 +123,12 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         return a * a * 0.65 + b * b * 0.35;
       }
 
+      // texture offset between two nearby directions, matching THREE.SphereGeometry's layout
+      vec2 sphereUvShift(vec3 from, vec3 to) {
+        float dLon = atan(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z);
+        return vec2(-dLon / 6.2831853, (asin(clamp(to.y, -1.0, 1.0)) - asin(clamp(from.y, -1.0, 1.0))) / 3.14159265);
+      }
+
       vec3 ramp(float t) {
         // deep orange -> amber -> pale gold, close to how the photosphere looks through a solar filter
         vec3 c0 = vec3(0.55, 0.16, 0.03);
@@ -132,17 +144,35 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         vec3 n = normalize(vPos);
         float t = uTime;
 
-        float gran = granules(n * 44.0 + vec3(0.0, t * 0.05, t * 0.03));
-        float superGran = fbm(n * 5.0 + vec3(t * 0.02, 0.0, -t * 0.015));
+        // Differential rotation in degrees per day, measured against the latitude where spots live
+        float s2 = n.y * n.y;
+        float shear = (-2.396 * s2 - 1.787 * s2 * s2 + 0.25) * 0.085;
+        vec3 stream = sin(n.yzx * 7.0 + vec3(0.0, 2.1, 4.2) + t * 0.05) + 0.6 * sin(n.zxy * 15.0 + vec3(1.3, 3.7, 0.4) - t * 0.07);
+        vec3 flow = cross(vec3(0.0, 1.0, 0.0), n) * shear + (stream - n * dot(stream, n)) * 0.05;
+
+        // Two copies ride the flow half a cycle apart and cross-fade, so the pattern travels forever unsmeared
+        vec2 ph = fract(vec2(t / 14.0, t / 14.0 + 0.5));
+        float blend = abs(ph.x * 2.0 - 1.0);
+        vec3 nA = normalize(n - flow * (ph.x - 0.5) * 2.0);
+        vec3 nB = normalize(n - flow * (ph.y - 0.5) * 2.0);
+
+        vec3 boil = vec3(0.0, t * 0.32, t * 0.21);
+        float gran = mix(granules(nA * 40.0 + boil), granules(nB * 40.0 + boil + 11.0), blend);
+        float superGran = fbm(n * 5.0 + vec3(t * 0.06, 0.0, -t * 0.045));
         // Real surface imagery supplies the texture. Its own active regions are flattened against a blurred
         // copy, because the only activity shown here should be what KASA reports today.
-        float surface = texture2D(uSurface, vUv).r;
-        float surround = texture2D(uSurface, vUv, 5.0).r;
-        float cells = surface - surround;
-        float heat = 0.47 + cells * 1.05 + (gran - 0.5) * 0.12 + superGran * 0.08;
+        vec2 uvA = vUv + sphereUvShift(n, nA);
+        vec2 uvB = vUv + sphereUvShift(n, nB);
+        float cellsA = texture2D(uSurface, uvA).r - texture2D(uSurface, uvA, 5.0).r;
+        float cellsB = texture2D(uSurface, uvB).r - texture2D(uSurface, uvB, 5.0).r;
+        float cells = mix(cellsA, cellsB, blend);
+        // the blend averages two pictures; this gives back the contrast it costs halfway through
+        cells *= 1.0 + 0.35 * (1.0 - abs(blend * 2.0 - 1.0));
+        float heat = 0.47 + cells * 1.05 + (gran - 0.5) * 0.17 + superGran * 0.09;
 
         // sunspots, penumbra filaments and faculae
-        float spotDark = 0.0;
+        float umbraMix = 0.0;
+        float penumbraMix = 0.0;
         float faculae = 0.0;
         for (int i = 0; i < MAX_SPOTS; i++) {
           if (i >= uSpotCount) break;
@@ -154,15 +184,20 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
           vec3 t1 = normalize(cross(dir, abs(dir.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
           vec3 t2 = cross(dir, t1);
           float ang = atan(dot(n, t2), dot(n, t1));
-          float edgeWobble = snoise(vec3(cos(ang) * 1.6, sin(ang) * 1.6, float(i) * 3.1)) * 0.16;
+          float edgeWobble = snoise(vec3(cos(ang) * 1.6, sin(ang) * 1.6, float(i) * 3.1)) * 0.16
+            + snoise(vec3(cos(ang) * 4.5, sin(ang) * 4.5, float(i) * 5.7)) * 0.05;
 
           float rr = r * (1.0 + edgeWobble);
-          float umbra = 1.0 - smoothstep(rr * 0.36, rr * 0.5, d);
-          float penumbra = 1.0 - smoothstep(rr * 0.82, rr * 1.02, d);
-          float fil = 0.5 + 0.5 * sin(ang * 46.0 + snoise(vec3(ang * 3.0, d * 40.0, float(i))) * 2.5);
+          float umbra = 1.0 - smoothstep(rr * 0.42, rr * 0.54, d);
+          // penumbral filaments, with gas streaming outward along them (the Evershed flow)
+          vec3 spoke = vec3(cos(ang) * 17.0, sin(ang) * 17.0, d / r * 1.5 - t * 0.22 + float(i) * 9.0);
+          float fil = 0.5 + 0.5 * snoise(spoke);
+          // the filaments fray the outer edge instead of a clean outline
+          float frayed = d / rr + (fil - 0.5) * 0.16;
+          float penumbra = 1.0 - smoothstep(0.86, 1.04, frayed);
 
-          float dark = penumbra * (0.5 + fil * 0.16) + umbra * 0.42;
-          spotDark = max(spotDark, dark);
+          umbraMix = max(umbraMix, umbra);
+          penumbraMix = max(penumbraMix, penumbra * (0.72 - fil * 0.3));
           faculae += smoothstep(rr * 2.8, rr * 1.1, d) * (1.0 - penumbra);
         }
 
@@ -173,7 +208,9 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         heat *= mix(0.86, 1.0, mu);
 
         vec3 color = ramp(clamp(heat, 0.0, 1.0)) * limb;
-        color *= 1.0 - spotDark;
+        // a spot is cooler, not black: about 5300 K in the penumbra and 4000 K in the umbra, against 5800 K outside
+        color *= 1.0 - penumbraMix * vec3(0.86, 0.98, 1.08);
+        color = mix(color, vec3(0.05, 0.016, 0.006) * limb, umbraMix);
 
         vec3 stormTint = vec3(1.08, 0.82, 0.74);
         color *= mix(vec3(1.0), stormTint, uStormMix);
@@ -313,9 +350,12 @@ export function createLoopMaterial(): THREE.ShaderMaterial {
       attribute float aPhase;
       varying float vAlong;
       varying float vPhase;
+      varying float vFacing;
       void main() {
         vAlong = aAlong;
         vPhase = aPhase;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vFacing = dot(normalize(normalMatrix * position), normalize(-mv.xyz));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -324,12 +364,15 @@ export function createLoopMaterial(): THREE.ShaderMaterial {
       uniform float uStormMix;
       varying float vAlong;
       varying float vPhase;
+      varying float vFacing;
       void main() {
+        // against the bright disc the loops all but vanish, as in visible light; at the limb they stand clear
+        float overDisc = smoothstep(0.25, 0.7, vFacing);
         float breathe = 0.55 + 0.45 * sin(uTime * 0.35 + vPhase * 6.2831853);
         float knot = pow(0.5 + 0.5 * cos((vAlong - uTime * (0.05 + 0.08 * vPhase) - vPhase) * 6.2831853), 8.0);
         float feet = 1.0 - 0.45 * sin(vAlong * 3.14159265);
         vec3 col = mix(vec3(1.0, 0.86, 0.6), vec3(1.0, 0.62, 0.42), uStormMix);
-        gl_FragColor = vec4(col, (0.08 + 0.2 * breathe * feet + 0.3 * knot) * mix(0.7, 1.0, uStormMix));
+        gl_FragColor = vec4(col, (0.08 + 0.2 * breathe * feet + 0.3 * knot) * mix(0.7, 1.0, uStormMix) * (1.0 - overDisc * 0.8));
       }
     `,
     transparent: true,
@@ -353,6 +396,7 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
       uClouds: { value: null },
       // how far the cloud layer has drifted from the ground, in turns
       uCloudShift: { value: 0 },
+      uAxis: { value: new THREE.Vector3(0, 1, 0) },
       uSunPos: { value: new THREE.Vector3() },
       uStormMix: { value: 0 },
     },
@@ -375,6 +419,7 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
       uniform sampler2D uWater;
       uniform sampler2D uClouds;
       uniform float uCloudShift;
+      uniform vec3 uAxis;
       uniform vec3 uSunPos;
       uniform float uStormMix;
       varying vec2 vUv;
@@ -385,8 +430,8 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
         vec3 L = normalize(uSunPos - vPosW);
         vec3 V = normalize(cameraPosition - vPosW);
 
-        // the globe only turns about y, so east and north follow from the surface direction
-        vec3 east = normalize(vec3(G.z, 0.0, -G.x) + vec3(1e-5, 0.0, 0.0));
+        // east and north follow from the surface direction and the tilted axis
+        vec3 east = normalize(cross(uAxis, G) + vec3(1e-5, 0.0, 0.0));
         vec3 north = cross(G, east);
         vec3 relief = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
         vec3 N = normalize(G * relief.z + (east * relief.x + north * relief.y) * 2.6);
@@ -607,13 +652,23 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       uStormMix: { value: 0 },
       uKp: { value: 0.33 },
       uOpacity: { value: 1 },
+      // the magnetic pole's direction, which wobbles as the Earth turns
+      uPole: { value: new THREE.Vector3(0, 1, 0) },
+      uEarthRadius: { value: 1 },
     },
     vertexShader: /* glsl */ `
       attribute float aProgress;
+      uniform vec3 uPole;
+      uniform float uEarthRadius;
       varying float vProgress;
       void main() {
         vProgress = aProgress;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // near the ground the lines lean with the dipole; further out the solar wind sets their direction
+        float hold = 1.0 - smoothstep(1.4, 5.0, length(position) / uEarthRadius);
+        vec3 axis = normalize(cross(vec3(0.0, 1.0, 0.0), uPole) + vec3(1e-6, 0.0, 0.0));
+        float a = acos(clamp(uPole.y, -1.0, 1.0)) * hold;
+        vec3 p = position * cos(a) + cross(axis, position) * sin(a) + axis * dot(axis, position) * (1.0 - cos(a));
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `

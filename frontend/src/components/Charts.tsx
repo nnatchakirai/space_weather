@@ -64,6 +64,7 @@ interface SparklineProps {
   color?: string;
   height?: number;
   unit?: string;
+  decimals?: number;
 }
 
 export function Sparkline({
@@ -71,6 +72,7 @@ export function Sparkline({
   color = 'var(--color-accent-2)',
   height = 68,
   unit = '',
+  decimals = 1,
 }: SparklineProps) {
   if (values.length < 2) return null;
   const w = 320;
@@ -109,7 +111,7 @@ export function Sparkline({
         preserveAspectRatio="none"
         className="sparkline-svg"
         role="img"
-        aria-label={`Time series trend from ${min.toFixed(1)}${unit} to ${max.toFixed(1)}${unit}`}
+        aria-label={`Time series trend from ${min.toFixed(decimals)}${unit} to ${max.toFixed(decimals)}${unit}`}
       >
         <line x1="0" y1={padY} x2={w} y2={padY} stroke="var(--color-rule-2)" strokeWidth="1" />
         <line x1="0" y1={midY} x2={w} y2={midY} stroke="var(--color-rule-2)" strokeWidth="1" strokeDasharray="3 3" />
@@ -119,8 +121,8 @@ export function Sparkline({
         <rect x={lastPt.x - 3} y={lastPt.y - 3} width="6" height="6" fill={color} />
       </svg>
       <div className="sparkline-meta measure">
-        <span>min {min.toFixed(1)}{unit}</span>
-        <span>max {max.toFixed(1)}{unit}</span>
+        <span>min {min.toFixed(decimals)}{unit}</span>
+        <span>max {max.toFixed(decimals)}{unit}</span>
       </div>
     </div>
   );

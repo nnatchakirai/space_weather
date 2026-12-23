@@ -1,4 +1,4 @@
-package com.solaris.spaceweather.domain;
+package com.parker.spaceweather.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

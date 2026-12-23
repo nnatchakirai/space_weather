@@ -9,6 +9,7 @@ const MERIDIANS = 8;
 export function createFieldLines() {
   const group = new THREE.Group();
   const material = createMagnetosphereLineMaterial();
+  material.uniforms.uEarthRadius.value = EARTH_MODEL_RADIUS;
   for (const shell of SHELLS) {
     // latitude where this shell meets the ground
     const start = Math.asin(Math.sqrt(1 / shell));

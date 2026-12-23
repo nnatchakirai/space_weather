@@ -35,7 +35,7 @@ export function TopNav({
       <div className="top-nav__brand">
         <span className="brand-mark" style={{ background: levelColor }} aria-hidden="true" />
         <div className="brand-copy">
-          <span className="brand-title">SOLARIS</span>
+          <span className="brand-title">PARKER</span>
           <span className="brand-sub">{t.brandSub}</span>
         </div>
         <span

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createLoopMaterial } from '../graphics/shaders';
 import { SUN_MODEL_RADIUS } from './scale';
 
-const LOOPS_PER_SPOT = 26;
+const LOOPS_PER_SPOT = 18;
 const SEGMENTS = 40;
 
 /** Repeatable pseudo-random numbers, so a region keeps its shape when the data refreshes. */

@@ -1,8 +1,8 @@
-package com.solaris.spaceweather.service;
+package com.parker.spaceweather.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.solaris.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
+import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

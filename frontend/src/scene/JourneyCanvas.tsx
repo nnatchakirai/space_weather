@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import { geoDistance, geoOrthographic, geoPath } from 'd3-geo';
 import { createNoise3D } from 'simplex-noise';
 import { getWorldGeoData } from '../graphics/worldGeo';
+import * as THREE from 'three';
 import type { Lang, SpaceWeatherSnapshot, Sunspot } from '../types/spaceWeather';
+import { earthPole, sunOrientation } from './astronomy';
+import { drawnSpots } from './sunspots';
 
 export interface HoveredSpot {
   spot: Sunspot;
@@ -72,6 +75,11 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
     const noise3D = createNoise3D();
     const { land, graticule } = getWorldGeoData();
     const globeProjection = geoOrthographic().clipAngle(90);
+    const today = new Date();
+    const sunTurn = sunOrientation(today);
+    // how far the Earth's axis leans on screen, clockwise, with the Sun on the left
+    const pole = earthPole(today);
+    const axisLean = Math.atan2(pole.x, pole.y);
     const globePath = geoPath(globeProjection, ctx);
 
     let width = window.innerWidth;
@@ -379,17 +387,30 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Hoverable Sunspots from real KASA API (square crosshair marker)
+        // Hoverable sunspots from the KASA report, on the disc as seen from the Earth: north up, west to the right
         let foundHover: HoveredSpot | null = null;
         for (const spot of snap.sunspots) {
-          const latRad = (spot.latDeg * Math.PI) / 180;
-          const lonRad = ((spot.lonDeg + Math.sin(elapsed * 0.2) * 3) * Math.PI) / 180;
-          const sx = sunX + Math.cos(latRad) * Math.sin(lonRad) * sunR * 0.82;
-          const sy = sunY - Math.sin(latRad) * sunR * 0.82;
+          const { leader, members } = drawnSpots(spot);
+          for (const m of members) {
+            const p = new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(sunTurn);
+            if (p.x <= 0.05) continue;
+            // a round spot is squeezed toward the limb as the surface turns away
+            const [mx, my, r] = [sunX - p.z * sunR, sunY - p.y * sunR, m.w * sunR];
+            const toward = Math.atan2(-p.y, -p.z);
+            ctx.fillStyle = 'rgba(92, 40, 14, 0.82)';
+            ctx.beginPath();
+            ctx.ellipse(mx, my, r * p.x, r, toward, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(20, 8, 4, 0.95)';
+            ctx.beginPath();
+            ctx.ellipse(mx, my, r * 0.48 * p.x, r * 0.48, toward, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          const at = new THREE.Vector3(leader.x, leader.y, leader.z).applyQuaternion(sunTurn);
+          const sx = sunX - at.z * sunR;
+          const sy = sunY - at.y * sunR;
 
-          const boxSize = 8 + Math.sin(elapsed * 3.0 + Number(spot.number)) * 1.5 + wSun * 4;
-          ctx.fillStyle = 'rgba(28, 12, 6, 0.86)';
-          ctx.fillRect(sx - 3, sy - 3, 6, 6);
+          const boxSize = leader.w * sunR * 1.25 + 3 + Math.sin(elapsed * 3.0 + Number(spot.number)) * 1.5;
 
           ctx.strokeStyle = isStorm ? '#ee6644' : '#f08c38';
           ctx.lineWidth = 1.2;
@@ -463,7 +484,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         globeProjection
           .translate([earthX, earthY])
           .scale(earthR)
-          .rotate([centerLon + (mouse.nx * -10), centerLat + (mouse.ny * 6), 0]);
+          .rotate([centerLon + (mouse.nx * -10), centerLat + (mouse.ny * 6), (-axisLean * 180) / Math.PI]);
 
         // Deep slate-navy ocean sphere fill
         const eGrad = ctx.createRadialGradient(
@@ -508,6 +529,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         // Polar Aurora undulating curtains (simplex-noise)
         ctx.save();
         ctx.translate(earthX, earthY);
+        ctx.rotate(axisLean);
         ctx.strokeStyle = auroraColor;
         ctx.lineWidth = lerp(2.2, 5.2, kpNorm);
         ctx.shadowColor = isStorm ? '#ee6644' : '#7ab8ee';

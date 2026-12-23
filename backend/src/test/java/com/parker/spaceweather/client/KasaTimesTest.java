@@ -1,4 +1,4 @@
-package com.solaris.spaceweather.client;
+package com.parker.spaceweather.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

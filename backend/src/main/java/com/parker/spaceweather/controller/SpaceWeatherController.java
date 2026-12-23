@@ -1,8 +1,8 @@
-package com.solaris.spaceweather.controller;
+package com.parker.spaceweather.controller;
 
-import com.solaris.spaceweather.domain.WeatherSnapshotEntity;
-import com.solaris.spaceweather.dto.SpaceWeatherSnapshotDto;
-import com.solaris.spaceweather.service.SpaceWeatherService;
+import com.parker.spaceweather.domain.WeatherSnapshotEntity;
+import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto;
+import com.parker.spaceweather.service.SpaceWeatherService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +28,7 @@ public class SpaceWeatherController {
 
 	@GetMapping("/health")
 	public Map<String, Object> health() {
-		return Map.of("status", "UP", "service", "solaris-backend", "timestamp", Instant.now().toString());
+		return Map.of("status", "UP", "service", "parker-backend", "timestamp", Instant.now().toString());
 	}
 
 	@GetMapping("/space-weather/live")

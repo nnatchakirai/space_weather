@@ -35,6 +35,22 @@ export interface SolarWind {
   trend: SolarWindPoint[];
 }
 
+export interface ImfPoint {
+  time: string;
+  bt: number;
+  bz: number;
+}
+
+export interface InterplanetaryMag {
+  observedAt: string;
+  source: string;
+  bt: number;
+  bx: number;
+  by: number;
+  bz: number;
+  trend: ImfPoint[];
+}
+
 export interface DayProb {
   dayOffset: number;
   r1: number;
@@ -67,6 +83,30 @@ export interface JejuMagnetism {
   trend: MagPoint[];
 }
 
+export interface IonospherePoint {
+  time: string;
+  s4Avg: number;
+  s4Max: number;
+  tecAvg: number;
+}
+
+export interface Ionosphere {
+  observedAt: string;
+  satelliteCount: number;
+  s4Avg: number;
+  s4Max: number;
+  s4Max24: number;
+  tecAvg: number;
+  tecMax: number;
+  trend: IonospherePoint[];
+}
+
+export interface Day27Point {
+  date: string;
+  flux: number;
+  maxKp: number;
+}
+
 export interface Sunspot {
   number: string;
   location: string;
@@ -90,9 +130,12 @@ export interface SpaceWeatherSnapshot {
   overallLevel: OverallLevel;
   geomagnetic: Geomagnetic;
   solarWind: SolarWind;
+  interplanetaryMag: InterplanetaryMag;
   probabilities: Probabilities;
   jejuMagnetism: JejuMagnetism;
+  ionosphere: Ionosphere;
   sunspots: Sunspot[];
   sectorImpacts: Record<string, ImpactLevel>;
   forecastSummary: ForecastSummary;
+  outlook27: Day27Point[];
 }

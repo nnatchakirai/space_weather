@@ -53,6 +53,42 @@ export function Inspector({ snapshot, lang }: InspectorProps) {
           <KpSeries series={snapshot.geomagnetic.recentSeries} isStorm={isStorm} labelStyle="hour" />
         </div>
 
+        {snapshot.interplanetaryMag?.observedAt && (
+          <div className="ins-block">
+            <div className="ins-label">{t.v2.imfLabel}</div>
+            <div className="ins-dual measure">
+              <strong>Bt {snapshot.interplanetaryMag.bt.toFixed(1)} nT</strong>
+              <span>/</span>
+              <strong
+                style={{
+                  color:
+                    snapshot.interplanetaryMag.bz <= -10
+                      ? 'var(--color-level-severe)'
+                      : snapshot.interplanetaryMag.bz <= -5
+                        ? 'var(--color-level-warning)'
+                        : undefined,
+                }}
+              >
+                Bz {snapshot.interplanetaryMag.bz > 0 ? '+' : ''}
+                {snapshot.interplanetaryMag.bz.toFixed(1)}
+              </strong>
+            </div>
+          </div>
+        )}
+
+        {snapshot.ionosphere.satelliteCount > 0 && (
+          <div className="ins-block">
+            <div className="ins-label">{t.v2.ionoLabel}</div>
+            <div className="ins-dual measure">
+              <strong style={{ color: snapshot.ionosphere.s4Max >= 0.3 ? 'var(--color-level-warning)' : undefined }}>
+                {snapshot.ionosphere.s4Max.toFixed(2)}
+              </strong>
+              <span>/</span>
+              <strong>{snapshot.ionosphere.tecAvg.toFixed(1)}</strong>
+            </div>
+          </div>
+        )}
+
         <div className="ins-block">
           <div className="ins-label">{t.v2.probLabel}</div>
           <ForecastProbBars days={snapshot.probabilities.days} lang={lang} variant="compact" />

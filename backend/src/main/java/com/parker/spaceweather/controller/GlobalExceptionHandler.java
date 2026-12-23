@@ -1,4 +1,4 @@
-package com.solaris.spaceweather.controller;
+package com.parker.spaceweather.controller;
 
 import java.time.Instant;
 import java.util.Map;
