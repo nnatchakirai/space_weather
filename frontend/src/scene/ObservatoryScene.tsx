@@ -155,7 +155,13 @@ export function ObservatoryScene({
     /** Seconds the globe has run ahead of the clock. */
     let ahead = 0;
     const sceneNow = () => new Date(Date.now() + ahead * 1000);
-    const rig = createCameraRig(camera, controls, sceneNow);
+    // where the story columns stand now; null while they are not laid out
+    const textEdges = () => {
+      const column = (side: string) => document.querySelector(`.j-section.align-${side} .instrument-sheet`)?.getBoundingClientRect();
+      const [onLeft, onRight] = [column('left'), column('right')];
+      return onLeft?.width && onRight?.width ? { left: onLeft.right, right: onRight.left } : null;
+    };
+    const rig = createCameraRig(camera, controls, sceneNow, textEdges);
     rig.resize(width, height);
     rig.cut('overview');
 
@@ -580,7 +586,7 @@ export function ObservatoryScene({
         camera,
         renderer.domElement.clientWidth,
         viewH,
-        THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 28, 52),
+        THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 45, 60),
         interactiveRef.current,
         translations[langRef.current].v2.bodies
       );
