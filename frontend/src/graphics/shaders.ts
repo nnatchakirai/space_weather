@@ -116,11 +116,13 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
       varying vec3 vViewDir;
       ${SIMPLEX_NOISE_3D_GLSL}
 
-      // ridged noise reads as the bright cell walls of convection granules
+      // convection granules: bright cells of rising gas, parted by thin dark lanes where it sinks
       float granules(vec3 p) {
-        float a = 1.0 - abs(snoise(p));
-        float b = 1.0 - abs(snoise(p * 2.1 + 7.3));
-        return a * a * 0.65 + b * b * 0.35;
+        // a nudge from a second noise keeps the lanes from joining into a drawn-looking net
+        p += 0.35 * vec3(snoise(p * 0.6 + 3.1), snoise(p * 0.6 + 8.7), snoise(p * 0.6 + 15.2));
+        float a = smoothstep(-0.1, 0.7, abs(snoise(p)));
+        float b = smoothstep(-0.1, 0.7, abs(snoise(p * 2.1 + 7.3)));
+        return a * 0.5 + b * 0.5;
       }
 
       // texture offset between two nearby directions, matching THREE.SphereGeometry's layout
@@ -132,8 +134,8 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
       vec3 ramp(float t) {
         // deep orange -> amber -> pale gold, close to how the photosphere looks through a solar filter
         vec3 c0 = vec3(0.55, 0.16, 0.03);
-        vec3 c1 = vec3(0.96, 0.52, 0.14);
-        vec3 c2 = vec3(1.00, 0.86, 0.55);
+        vec3 c1 = vec3(1.00, 0.47, 0.09);
+        vec3 c2 = vec3(1.00, 0.76, 0.32);
         vec3 c3 = vec3(1.00, 0.97, 0.88);
         vec3 c = mix(c0, c1, smoothstep(0.0, 0.45, t));
         c = mix(c, c2, smoothstep(0.4, 0.8, t));
@@ -157,7 +159,7 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         vec3 nB = normalize(n - flow * (ph.y - 0.5) * 2.0);
 
         vec3 boil = vec3(0.0, t * 0.32, t * 0.21);
-        float gran = mix(granules(nA * 40.0 + boil), granules(nB * 40.0 + boil + 11.0), blend);
+        float gran = mix(granules(nA * 46.0 + boil), granules(nB * 46.0 + boil + 11.0), blend);
         float superGran = fbm(n * 5.0 + vec3(t * 0.06, 0.0, -t * 0.045));
         // Real surface imagery supplies the texture. Its own active regions are flattened against a blurred
         // copy, because the only activity shown here should be what KASA reports today.
@@ -168,7 +170,10 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         float cells = mix(cellsA, cellsB, blend);
         // the blend averages two pictures; this gives back the contrast it costs halfway through
         cells *= 1.0 + 0.35 * (1.0 - abs(blend * 2.0 - 1.0));
-        float heat = 0.47 + cells * 1.05 + (gran - 0.5) * 0.17 + superGran * 0.09;
+        // toward the limb the cells crowd below a pixel, so they melt into an even glow instead of shimmering
+        float facing = max(dot(normalize(vNormal), normalize(vViewDir)), 0.0);
+        float grain = (gran - 0.52) * smoothstep(0.1, 0.6, facing);
+        float heat = 0.45 + cells * 0.6 + grain * 0.42 + superGran * 0.08;
 
         // sunspots, penumbra filaments and faculae
         float umbraMix = 0.0;
@@ -184,17 +189,21 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
           vec3 t1 = normalize(cross(dir, abs(dir.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
           vec3 t2 = cross(dir, t1);
           float ang = atan(dot(n, t2), dot(n, t1));
-          float edgeWobble = snoise(vec3(cos(ang) * 1.6, sin(ang) * 1.6, float(i) * 3.1)) * 0.16
-            + snoise(vec3(cos(ang) * 4.5, sin(ang) * 4.5, float(i) * 5.7)) * 0.05;
+          // no two are alike: each is stretched its own way, with a lopsided outline
+          float own = fract(sin(dot(dir, vec3(12.99, 78.23, 37.72))) * 43758.55);
+          float edgeWobble = cos((ang - own * 6.2831853) * 2.0) * (0.05 + 0.13 * fract(own * 7.0))
+            + snoise(vec3(cos(ang) * 1.1, sin(ang) * 1.1, own * 40.0)) * 0.17
+            + snoise(vec3(cos(ang) * 3.4, sin(ang) * 3.4, own * 70.0)) * 0.04;
 
           float rr = r * (1.0 + edgeWobble);
-          float umbra = 1.0 - smoothstep(rr * 0.42, rr * 0.54, d);
+          float core = 0.36 + 0.12 * fract(own * 13.0) + 0.07 * snoise(vec3(cos(ang) * 2.2, sin(ang) * 2.2, own * 90.0));
+          float umbra = 1.0 - smoothstep(rr * core, rr * (core + 0.12), d);
           // penumbral filaments, with gas streaming outward along them (the Evershed flow)
-          vec3 spoke = vec3(cos(ang) * 17.0, sin(ang) * 17.0, d / r * 1.5 - t * 0.22 + float(i) * 9.0);
+          vec3 spoke = vec3(cos(ang) * 26.0, sin(ang) * 26.0, d / r * 1.5 - t * 0.22 + float(i) * 9.0);
           float fil = 0.5 + 0.5 * snoise(spoke);
           // the filaments fray the outer edge instead of a clean outline
-          float frayed = d / rr + (fil - 0.5) * 0.16;
-          float penumbra = 1.0 - smoothstep(0.86, 1.04, frayed);
+          float frayed = d / rr + (fil - 0.5) * 0.07;
+          float penumbra = 1.0 - smoothstep(0.84, 1.06, frayed);
 
           umbraMix = max(umbraMix, umbra);
           penumbraMix = max(penumbraMix, penumbra * (0.72 - fil * 0.3));
@@ -214,7 +223,7 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
 
         vec3 stormTint = vec3(1.08, 0.82, 0.74);
         color *= mix(vec3(1.0), stormTint, uStormMix);
-        gl_FragColor = vec4(color * 0.52, 1.0);
+        gl_FragColor = vec4(color * 0.6, 1.0);
       }
     `,
   });
@@ -591,6 +600,10 @@ export function createShieldMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Aurora as seen from orbit: a thin oval hugging the ground around the magnetic pole. Oxygen glows green low down,
+ * and red above it once a storm lifts the curtain high enough. The mesh is a unit ring, sized each frame.
+ */
 export function createAuroraCurtainMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -605,8 +618,8 @@ export function createAuroraCurtainMaterial(): THREE.ShaderMaterial {
       void main() {
         vUv = uv;
         vec3 p = position;
-        float wave = sin(uv.x * 18.84955 + uTime * (1.8 + uKp * 3.0)) * 0.055;
-        float ripple = cos(uv.x * 37.6991 - uTime * (2.6 + uKp * 3.5)) * 0.025;
+        float wave = sin(uv.x * 18.84955 + uTime * (0.5 + uKp * 0.9)) * 0.022;
+        float ripple = cos(uv.x * 37.6991 - uTime * (0.8 + uKp * 1.1)) * 0.012;
         p.xz *= 1.0 + (wave + ripple) * (0.6 + uKp * 1.1);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
@@ -623,19 +636,14 @@ export function createAuroraCurtainMaterial(): THREE.ShaderMaterial {
         vec3 samplePos = vec3(cos(angle) * 2.1, sin(angle) * 2.1, uTime * (0.35 + uKp * 0.45));
         float streaks = smoothstep(0.05, 0.92, snoise(samplePos * 2.4) * 0.5 + 0.5);
         float fine = smoothstep(0.25, 0.95, snoise(samplePos * 6.0 + vec3(0.0, 0.0, -uTime * 0.6)) * 0.5 + 0.5);
-        float vFade = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+        float vFade = smoothstep(0.0, 0.1, vUv.y) * pow(1.0 - vUv.y, 1.6);
 
-        vec3 calmLow = vec3(0.48, 0.72, 0.93);
-        vec3 calmHigh = vec3(0.76, 0.86, 0.95);
-        vec3 stormLow = vec3(0.93, 0.40, 0.27);
-        vec3 stormHigh = vec3(0.94, 0.66, 0.34);
-
-        vec3 colLow = mix(calmLow, stormLow, uStormMix);
-        vec3 colHigh = mix(calmHigh, stormHigh, uStormMix);
-        vec3 col = mix(colLow, colHigh, vUv.y);
+        vec3 low = vec3(0.2, 0.86, 0.46);
+        vec3 high = mix(vec3(0.2, 0.62, 0.55), vec3(0.86, 0.2, 0.3), uStormMix);
+        vec3 col = mix(low, high, smoothstep(0.25, 0.8, vUv.y));
 
         float alpha = vFade * (0.26 + 0.74 * streaks) * (0.58 + 0.42 * fine) * (0.34 + uKp * 0.56);
-        gl_FragColor = vec4(col * (1.05 + uKp * 0.65), clamp(alpha, 0.0, 0.84));
+        gl_FragColor = vec4(col * (0.8 + uKp * 0.4), clamp(alpha, 0.0, 0.84));
       }
     `,
     transparent: true,

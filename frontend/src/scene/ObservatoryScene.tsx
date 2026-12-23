@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { MAGNETIC_POLE, earthPole, sunOrientation } from './astronomy';
+import { MAGNETIC_POLE, earthPole, earthSpin, sunOrientation } from './astronomy';
 import { drawnSpots } from './sunspots';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -32,6 +32,7 @@ import {
   EARTH_RADIUS,
   EARTH_SCALE,
   GEO_ORBIT,
+  JEJU,
   magnetopauseScale,
   NPP_ORBIT,
   SUN_MODEL_RADIUS,
@@ -302,8 +303,8 @@ export function ObservatoryScene({
     const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(2.36, 96, 64), atmoMat);
     earthGroup.add(atmoMesh);
 
-    // Jeju Observatory Pin (33.49°N, 126.53°E) in solar orange
-    const jejuPos = latLonToVec3(33.49, 126.53, 2.18);
+    // Jeju Observatory pin in solar orange
+    const jejuPos = latLonToVec3(JEJU.lat, JEJU.lon, 2.18);
     const jejuPin = new THREE.Mesh(
       new THREE.SphereGeometry(0.035, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xf08c38 })
@@ -328,23 +329,19 @@ export function ObservatoryScene({
     jejuHalo.lookAt(jejuPos.clone().multiplyScalar(2));
     earthSpinner.add(jejuHalo);
 
-    // opens with East Asia in daylight, facing the viewer
-    earthSpinner.rotation.y = 1.7;
-    cloudMesh.rotation.y = 1.7;
+    // the globe stands where it is right now, so day and night fall on the places that have them
+    let cloudDrift = 0;
 
-    // Volumetric Polar Aurora Curtains (GLSL CylinderGeometry), around the magnetic poles
+    // Aurora ovals around the magnetic poles: unit rings standing on their lower edge, sized with Kp each frame
     const magneticPole = latLonToVec3(MAGNETIC_POLE.lat, MAGNETIC_POLE.lon, 1);
     const magneticAxis = new THREE.Group();
     magneticAxis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), magneticPole);
     earthSpinner.add(magneticAxis);
     const auroraMat = createAuroraCurtainMaterial();
-    const northAurora = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.72, 0.44, 64, 1, true), auroraMat);
-    northAurora.position.y = 2.08;
-    magneticAxis.add(northAurora);
-
-    const southAurora = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, 0.44, 64, 1, true), auroraMat);
-    southAurora.position.y = -2.08;
-    magneticAxis.add(southAurora);
+    const auroraRing = new THREE.CylinderGeometry(1.06, 1, 1, 160, 6, true).translate(0, 0.5, 0);
+    const northAurora = new THREE.Mesh(auroraRing, auroraMat);
+    const southAurora = new THREE.Mesh(auroraRing, auroraMat);
+    magneticAxis.add(northAurora, southAurora);
 
     const { group: fieldGroup, material: fieldLineMat } = createFieldLines();
     const { mesh: shieldMesh, material: shieldMat } = createMagnetopause();
@@ -458,9 +455,14 @@ export function ObservatoryScene({
       auroraMat.uniforms.uTime.value = elapsed;
       auroraMat.uniforms.uKp.value = kpNorm;
       auroraMat.uniforms.uStormMix.value = stormMix;
-      const auroraScale = 0.94 + kpNorm * 0.28;
-      northAurora.scale.set(auroraScale, 0.85 + kpNorm * 0.85, auroraScale);
-      southAurora.scale.set(auroraScale, 0.85 + kpNorm * 0.85, auroraScale);
+      // the oval spreads from about 18 degrees off the pole in quiet times to about 30 in a severe storm
+      const ovalAngle = THREE.MathUtils.degToRad(18 + kpNorm * 13);
+      const ovalRadius = Math.sin(ovalAngle) * 2.18;
+      const curtain = 0.1 + kpNorm * 0.2;
+      northAurora.position.y = Math.cos(ovalAngle) * 2.18;
+      northAurora.scale.set(ovalRadius, curtain, ovalRadius);
+      southAurora.position.y = -northAurora.position.y;
+      southAurora.scale.set(ovalRadius, -curtain, ovalRadius);
 
       fieldLineMat.uniforms.uTime.value = elapsed;
       fieldLineMat.uniforms.uStormMix.value = stormMix;
@@ -480,8 +482,9 @@ export function ObservatoryScene({
       shieldMat.uniforms.uOpacity.value = isStorm ? 0.45 : 0.2;
 
       // Rotations
-      earthSpinner.rotation.y += dt * 0.055;
-      cloudMesh.rotation.y += dt * 0.062;
+      earthSpinner.rotation.y = earthSpin(new Date());
+      cloudDrift += dt * 0.007;
+      cloudMesh.rotation.y = earthSpinner.rotation.y + cloudDrift;
       earthMat.uniforms.uCloudShift.value = (earthSpinner.rotation.y - cloudMesh.rotation.y) / (Math.PI * 2);
       fieldLineMat.uniforms.uPole.value
         .copy(magneticPole)

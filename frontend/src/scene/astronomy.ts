@@ -14,12 +14,50 @@ const SUN_NODE = 75.77 * RAD;
 /** Geomagnetic north pole (IGRF, 2025): the aurora circles this, not the geographic pole. */
 export const MAGNETIC_POLE = { lat: 80.8, lon: -72.8 };
 
-/** Ecliptic longitude of the Earth seen from the Sun. Good to about 0.01 degrees, which is far below a pixel here. */
-function earthLongitude(date: Date): number {
+/** The Sun's ecliptic longitude in degrees: averaged over the year, and true. Good to about 0.01 degrees. */
+function sunLongitude(date: Date): { mean: number; true: number } {
   const d = date.getTime() / 86400000 - 10957.5; // days since J2000
   const g = (357.529 + 0.98560028 * d) * RAD;
-  const sun = 280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g);
-  return (sun + 180) * RAD;
+  const mean = 280.459 + 0.98564736 * d;
+  return { mean, true: mean + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g) };
+}
+
+/** Ecliptic longitude of the Earth seen from the Sun. */
+function earthLongitude(date: Date): number {
+  return (sunLongitude(date).true + 180) * RAD;
+}
+
+/** Brings an angle in degrees into -180..180. */
+const wrapDeg = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180;
+
+/** Longitude (east positive, degrees) where the Sun stands due south or north at this moment. */
+export function subsolarLongitude(date: Date): number {
+  const equationOfTime = wrapDeg(sunLongitude(date).mean - sunRightAscension(date) / RAD);
+  const utcHours = (date.getTime() / 3600000) % 24;
+  return wrapDeg((12 - utcHours) * 15 - equationOfTime);
+}
+
+/** The Sun's right ascension in radians. */
+function sunRightAscension(date: Date): number {
+  const l = sunLongitude(date).true * RAD;
+  return Math.atan2(Math.cos(EARTH_OBLIQUITY) * Math.sin(l), Math.cos(l));
+}
+
+/** Which way the Sun lies around the Earth's axis, in the frame that is tilted but not spinning. */
+function sunAzimuth(date: Date): number {
+  const tilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), earthPole(date));
+  const sun = new THREE.Vector3(-1, 0, 0).applyQuaternion(tilt.invert());
+  return Math.atan2(-sun.z, sun.x);
+}
+
+/** How far the globe has turned about its own axis, so that the side facing the Sun is the one in daylight now. */
+export function earthSpin(date: Date): number {
+  return sunAzimuth(date) - subsolarLongitude(date) * RAD;
+}
+
+/** Hour of the day by the Sun at a longitude: 12 is noon there. */
+export function solarHour(date: Date, lon: number): number {
+  return 12 + wrapDeg(lon - subsolarLongitude(date)) / 15;
 }
 
 function toScene(x: number, y: number, z: number, lon: number): THREE.Vector3 {

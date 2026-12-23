@@ -14,6 +14,8 @@ import * as THREE from 'three';
  */
 export const SUN_RADIUS = 12;
 export const EARTH_RADIUS = 0.7;
+/** Jeju geomagnetic observatory, in degrees north and east. */
+export const JEJU = { lat: 33.49, lon: 126.53 };
 export const SUN_POS = new THREE.Vector3(-62, 0, 0);
 export const EARTH_POS = new THREE.Vector3(0, 0, 0);
 export const ACE_POS = new THREE.Vector3(-6.6, 0.4, 0.6);
