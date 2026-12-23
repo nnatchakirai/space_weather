@@ -2,9 +2,10 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { solarHour } from './astronomy';
+import { parkerPlace } from './parker';
 import { ACE_POS, EARTH_POS, JEJU, SUN_POS } from './scale';
 
-export type CameraPreset = 'overview' | 'sun' | 'wind' | 'earth' | 'jeju';
+export type CameraPreset = 'overview' | 'sun' | 'wind' | 'earth' | 'jeju' | 'parker';
 
 interface Shot {
   target: THREE.Vector3;
@@ -18,6 +19,10 @@ interface Shot {
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+const PARKER_POS = parkerPlace(new Date()).position;
+/** Behind the probe and to one side, so its heat shield and the Sun it faces are both in the picture. */
+const behindParker = PARKER_POS.clone().sub(SUN_POS).setY(0).normalize().applyAxisAngle(v(0, 1, 0), -0.3).multiplyScalar(0.62).setY(0.07);
+
 /** Overview shows everything, held in the upper half so the words get the lower one; each chapter closes in on its own subject. */
 const SHOTS: Record<CameraPreset, Shot> = {
   overview: { target: v(-28, 0, 0), offset: v(25.5, 12, 88), slide: [0, 0.14], minDistance: 4 },
@@ -25,6 +30,7 @@ const SHOTS: Record<CameraPreset, Shot> = {
   sun: { target: SUN_POS.clone(), offset: v(38.8, 5.5, 7), slide: [-0.26, 0], minDistance: 15 },
   // just sunward of ACE, looking past it at the small, distant Earth
   wind: { target: ACE_POS.clone(), offset: v(-0.62, 0.13, 0.3), slide: [0.04, 0.02], minDistance: 0.25 },
+  parker: { target: PARKER_POS, offset: behindParker, slide: [0.08, -0.05], minDistance: 0.25 },
   // for these two only height and distance are used as written: `besideJeju` picks the side to stand on
   earth: { target: EARTH_POS.clone(), offset: v(-0.87, 1.47, 5.15), slide: [-0.12, 0.04], minDistance: 1 },
   jeju: { target: EARTH_POS.clone(), offset: v(-0.65, 1.05, 2.3), slide: [-0.16, 0.04], minDistance: 1 },
@@ -59,7 +65,7 @@ const EXPLORE_BACK = 1.4;
 const FLIGHT_SECONDS = 3.2;
 
 /** Flies between shots that differ a hundredfold in distance. */
-export function createCameraRig(camera: THREE.PerspectiveCamera, controls: OrbitControls) {
+export function createCameraRig(camera: THREE.PerspectiveCamera, controls: OrbitControls, clock: () => Date) {
   let flight: gsap.core.Tween | null = null;
   const slide = { x: 0, y: 0, amount: 1 };
   let slideTween: gsap.core.Tween | null = null;
@@ -70,7 +76,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
 
   const offsetFor = (p: CameraPreset) => {
     const back = p === 'overview' ? Math.max(1, FRAMED_ASPECT / camera.aspect) * (exploring ? EXPLORE_BACK : 1) : 1;
-    const offset = p === 'earth' || p === 'jeju' ? besideJeju(SHOTS[p].offset, new Date()) : SHOTS[p].offset.clone();
+    const offset = p === 'earth' || p === 'jeju' ? besideJeju(SHOTS[p].offset, clock()) : SHOTS[p].offset.clone();
     return offset.multiplyScalar(back);
   };
 

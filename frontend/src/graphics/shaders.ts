@@ -466,7 +466,8 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
         // city lights: keep the warm lamps, drop the blue moonlit ground of the source image
         vec3 lamp = texture2D(uNight, vUv).rgb;
         float glow = smoothstep(0.015, 0.3, lamp.r - lamp.b * 0.45);
-        vec3 night = ground * vec3(0.035, 0.05, 0.085) + vec3(1.0, 0.68, 0.34) * glow * 1.25 * (1.0 - shade * 0.6);
+        // the faint floor keeps the dark ocean from looking like a hole into space
+        vec3 night = vec3(0.0035, 0.006, 0.012) + ground * vec3(0.035, 0.05, 0.085) + vec3(1.0, 0.68, 0.34) * glow * 1.25 * (1.0 - shade * 0.6);
 
         vec3 color = mix(night, lit, day);
 

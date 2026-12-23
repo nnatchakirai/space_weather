@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 
 export interface BodyLabel {
-  id: 'sun' | 'ace' | 'earth';
+  id: 'sun' | 'ace' | 'earth' | 'goes' | 'npp' | 'iss' | 'hubble' | 'parker';
   anchor: THREE.Vector3;
   /** Pixels from the anchor; the text sits above the point when `up`, below it otherwise. */
   up: boolean;
+  /** Shown only while exploring. */
+  exploring?: boolean;
+  /** Its own visibility, 0 to 1, for tags that do not belong to the overview. Called every frame; may move the anchor. */
+  shown?: () => number;
 }
 
 /** Name tags for the overview, where the Earth and ACE are too small to recognise on their own. */
@@ -30,19 +34,23 @@ export function createBodyLabels(container: HTMLElement, labels: BodyLabel[]) {
       w: number,
       h: number,
       opacity: number,
+      exploring: boolean,
       text: Record<BodyLabel['id'], { readonly name: string; readonly fact: string }>
     ) {
       if (text !== shownText) {
         shownText = text;
         nodes.forEach((n) => {
           n.name.textContent = text[n.id].name;
-          n.fact.textContent = text[n.id].fact;
+          n.fact.textContent = n.exploring ? '' : text[n.id].fact;
         });
       }
-      layer.style.opacity = opacity.toFixed(2);
-      if (opacity <= 0) return;
       nodes.forEach((n) => {
+        const visible = n.exploring && !exploring ? 0 : n.shown ? n.shown() : opacity;
+        n.el.style.opacity = visible.toFixed(2);
+        if (visible <= 0) return;
         p.copy(n.anchor).project(camera);
+        // hidden behind the camera
+        n.el.style.visibility = p.z > 1 ? 'hidden' : '';
         n.el.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px)`;
       });
     },

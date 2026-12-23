@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { MAGNETIC_POLE, earthPole, earthSpin, sunOrientation } from './astronomy';
+import { MAGNETIC_POLE, earthPole, earthSpin, sunOrientation, TIME_LAPSE } from './astronomy';
 import { drawnSpots } from './sunspots';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -40,6 +40,8 @@ import {
   SUN_RADIUS,
   SUN_SCALE,
 } from './scale';
+import { createNamedOrbit } from './namedOrbits';
+import { createParkerPath, parkerPlace } from './parker';
 import { createSanta } from './santa';
 import { createSolarWind } from './solarWind';
 import { createStarlink } from './starlink';
@@ -81,6 +83,9 @@ function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vec
     radius * Math.sin(phi) * Math.sin(theta)
   );
 }
+
+/** Suomi NPP laps the Earth in 101 minutes; radians per second at the pace of the scene. */
+const NPP_RATE = ((Math.PI * 2) / (101.4 * 60)) * TIME_LAPSE;
 
 export function ObservatoryScene({
   snapshot,
@@ -147,7 +152,10 @@ export function ObservatoryScene({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    const rig = createCameraRig(camera, controls);
+    /** Seconds the globe has run ahead of the clock. */
+    let ahead = 0;
+    const sceneNow = () => new Date(Date.now() + ahead * 1000);
+    const rig = createCameraRig(camera, controls, sceneNow);
     rig.resize(width, height);
     rig.cut('overview');
 
@@ -386,11 +394,49 @@ export function ObservatoryScene({
     nppOrbit.add(npp.group);
     earthAxis.add(nppOrbit);
     interactables.push(ace.hitTarget, goes.hitTarget, npp.hitTarget);
+    // The space station and Hubble, on their real orbits
+    const named = (['iss', 'hubble'] as const).map((id) => {
+      const { group, hitTarget } = craft.load(id);
+      const orbit = createNamedOrbit(id, group, today);
+      earthAxis.add(orbit.frame);
+      interactables.push(hitTarget);
+      return { id, group, ...orbit };
+    });
+
+    // Parker Solar Probe where it is today, heat shield to the Sun; its lap takes 88 days, so it stands still here
+    const probe = craft.load('parker');
+    const probeNow = parkerPlace(today);
+    probe.group.position.copy(probeNow.position);
+    probe.group.lookAt(SUN_POS);
+    const probePath = createParkerPath(today);
+    scene.add(probe.group, probePath.line);
+    interactables.push(probe.hitTarget);
+
+    // Name tags for the satellites, close to the Earth and only while the globe is not in front of them
+    const toEarth = new THREE.Vector3();
+    const toCraft = new THREE.Vector3();
+    const craftLabel = (id: 'goes' | 'npp' | 'iss' | 'hubble', body: THREE.Object3D) => {
+      const anchor = new THREE.Vector3();
+      const shown = () => {
+        body.getWorldPosition(anchor);
+        toEarth.copy(EARTH_POS).sub(camera.position);
+        toCraft.copy(anchor).sub(camera.position);
+        const reach = toCraft.length();
+        const along = toEarth.dot(toCraft.divideScalar(reach));
+        const behind = reach > along && toEarth.lengthSq() - along * along < EARTH_RADIUS * EARTH_RADIUS;
+        return behind ? 0 : 1 - THREE.MathUtils.smoothstep(toEarth.length(), 6, 7);
+      };
+      return { id, anchor, up: true, exploring: true, shown };
+    };
 
     const labels = createBodyLabels(container, [
       { id: 'sun', anchor: SUN_POS.clone().add(new THREE.Vector3(0, SUN_RADIUS, 0)), up: true },
       { id: 'ace', anchor: ACE_POS, up: true },
       { id: 'earth', anchor: EARTH_POS.clone().add(new THREE.Vector3(0, -EARTH_RADIUS * 1.2, 0)), up: false },
+      { id: 'parker', anchor: probeNow.position, up: true, exploring: true },
+      craftLabel('goes', goes.group),
+      craftLabel('npp', npp.group),
+      ...named.map((n) => craftLabel(n.id, n.group)),
     ]);
 
     // Raycasting Hover Tooltips
@@ -492,8 +538,16 @@ export function ObservatoryScene({
       shieldMat.uniforms.uStormMix.value = isStorm ? 1 : 0;
 
       // Rotations
-      earthSpinner.rotation.y = earthSpin(new Date());
-      cloudDrift += dt * 0.007;
+      // The story shows the real time of day. Exploring runs the globe as fast as its satellites; going back
+      // to the story turns it the short way to the present.
+      if (interactiveRef.current) ahead = (ahead + dt * (TIME_LAPSE - 1)) % 86400;
+      else {
+        if (ahead > 43200) ahead -= 86400;
+        ahead *= Math.exp(-dt * 2.5);
+      }
+      earthSpinner.rotation.y = earthSpin(sceneNow());
+      // slower over the faster globe, or the clouds would outrun it
+      cloudDrift += dt * (interactiveRef.current ? 0.0007 : 0.007);
       cloudMesh.rotation.y = earthSpinner.rotation.y + cloudDrift;
       earthMat.uniforms.uCloudShift.value = (earthSpinner.rotation.y - cloudMesh.rotation.y) / (Math.PI * 2);
       fieldLineMat.uniforms.uPole.value
@@ -505,16 +559,18 @@ export function ObservatoryScene({
 
       // Spacecraft
       ace.group.rotateZ(dt * 0.35);
-      const nppAng = 0.9 + elapsed * 0.32;
+      const nppAng = 0.9 + elapsed * NPP_RATE;
       npp.group.position.set(0, Math.sin(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS, Math.cos(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS);
       npp.group.lookAt(earthGroup.position);
+      for (const n of named) n.update(elapsed);
 
       controls.update();
       rig.update();
       const farOut = THREE.MathUtils.smoothstep(camera.position.distanceTo(EARTH_POS), 12, 50);
       // from far away the lines crowd into a few pixels and would hide the Earth
       fieldLineMat.uniforms.uOpacity.value = 1 - farOut * 0.75;
-      // Two small surprises near the Earth. Neither is announced and neither reacts to the pointer.
+      probe.group.visible = probePath.line.visible = interactiveRef.current;
+      // Two small surprises near the Earth. Neither is announced; a satellite tells what it is on hover.
       const earthDistance = camera.position.distanceTo(EARTH_POS);
       swarm.update(dt, interactiveRef.current ? earthDistance : Infinity, EARTH_RADIUS);
       santa.update(dt, earthDistance);
@@ -525,6 +581,7 @@ export function ObservatoryScene({
         renderer.domElement.clientWidth,
         viewH,
         THREE.MathUtils.smoothstep(camera.position.distanceTo(controls.target), 28, 52),
+        interactiveRef.current,
         translations[langRef.current].v2.bodies
       );
 
@@ -545,7 +602,21 @@ export function ObservatoryScene({
                   hitNormal.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(raycaster.ray.direction)
                 ) < 0.5
             );
-        if (hits.length > 0) {
+        const front = hits[0]?.object.userData.kind;
+        const sat =
+          interactiveRef.current && (!front || front === 'earth' || front === 'shield')
+            ? swarm.pick(camera, pointerNdc, renderer.domElement.clientWidth, viewH)
+            : null;
+        if (sat) {
+          renderer.domElement.style.cursor = 'pointer';
+          tooltipRef.current({
+            title: `STARLINK-${sat.number}`,
+            body: translations[langRef.current].v2.tooltip.starlink(sat.year, sat.kmPerSecond.toFixed(1), Math.round(sat.lapMinutes)),
+            metric: `${translations[langRef.current].v2.tooltip.altitude} ${Math.round(sat.altitude)} km`,
+            x: pointerPx.x,
+            y: pointerPx.y,
+          });
+        } else if (hits.length > 0) {
           const obj = hits[0].object;
           const t = translations[langRef.current].v2.tooltip;
           const kind = obj.userData.kind;
@@ -596,13 +667,18 @@ export function ObservatoryScene({
             };
           } else if (kind === 'satellite') {
             const id = obj.userData.id as SpacecraftId;
+            const altitude = named.find((n) => n.id === id)?.altitude;
             info = {
               title: t.craft[id].name,
               body: t.craft[id].desc,
               metric:
                 id === 'ace'
                   ? `${snap.solarWind.bulkSpeed.toFixed(0)} km/s`
-                  : `${t.satelliteImpact} ${translations[langRef.current].impact[snap.sectorImpacts.satellite] ?? ''}`,
+                  : id === 'parker'
+                    ? t.parkerNow(Math.round(probeNow.millionKm * 100).toLocaleString('en-US'), probeNow.kmPerSecond.toFixed(0))
+                    : altitude
+                    ? `${t.altitude} ${altitude} km`
+                    : `${t.satelliteImpact} ${translations[langRef.current].impact[snap.sectorImpacts.satellite] ?? ''}`,
               x: pointerPx.x,
               y: pointerPx.y,
             };
@@ -629,6 +705,7 @@ export function ObservatoryScene({
       wind.dispose();
       swarm.dispose();
       santa.dispose();
+      probePath.dispose();
       flyToRef.current = null;
       setInteractiveRef.current = null;
       controls.removeEventListener('start', rig.cancel);

@@ -12,6 +12,9 @@ Every file here was resized and recompressed for the web from the sources below.
 | `starlink.bin` | Starlink orbits, repacked from [CelesTrak](https://celestrak.org/) GP data by `scripts/pack-starlink.mjs` | Public orbital data; keep to CelesTrak's [usage policy](https://celestrak.org/usage-policy.php) when refreshing |
 | `ace.glb` | [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources), Advanced Composition Explorer | Free and without copyright |
 | `goes.glb` | NASA 3D Resources, Geostationary Operational Environmental Satellites | Free and without copyright |
+| `iss.glb` | NASA 3D Resources, International Space Station (B); stray parts removed, solar arrays recoloured | Free and without copyright |
+| `hubble.glb` | NASA 3D Resources, Hubble Space Telescope (A) | Free and without copyright |
+| `parker.glb` | NASA 3D Resources, Parker Solar Probe | Free and without copyright |
 | `npp.glb` | NASA 3D Resources, Suomi National Polar-orbiting Partnership | Free and without copyright |
 
 NASA does not endorse this project.

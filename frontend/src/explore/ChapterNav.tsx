@@ -1,4 +1,4 @@
-import { Activity, Eye, MapPin, Sun, Wind } from 'lucide-react';
+import { Activity, Eye, MapPin, Satellite, Sun, Wind } from 'lucide-react';
 import { translations } from '../i18n/translations';
 import type { Lang } from '../types/spaceWeather';
 import type { CameraPreset } from '../scene/ObservatoryScene';
@@ -9,6 +9,7 @@ const PRESET_LIST: { id: CameraPreset; icon: typeof Eye }[] = [
   { id: 'wind', icon: Wind },
   { id: 'earth', icon: Activity },
   { id: 'jeju', icon: MapPin },
+  { id: 'parker', icon: Satellite },
 ];
 
 interface ChapterNavProps {
@@ -17,7 +18,7 @@ interface ChapterNavProps {
   onSelect: (p: CameraPreset) => void;
 }
 
-/** The same five stops as the journey, as camera jumps for free exploration. */
+/** The five stops of the journey and Parker Solar Probe, as camera jumps for free exploration. */
 export function ChapterNav({ lang, preset, onSelect }: ChapterNavProps) {
   const t = translations[lang];
   return (

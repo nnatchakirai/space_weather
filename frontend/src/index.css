@@ -285,9 +285,11 @@ a:hover { text-decoration-color: var(--color-accent); }
 .body-label strong, .body-label span { position: absolute; left: 0; transform: translateX(-50%); white-space: nowrap; }
 .body-label strong { top: 32px; font-size: var(--text-md); font-weight: 500; color: var(--color-ink); }
 .body-label span { top: 54px; font-size: var(--text-xs); color: var(--color-ink-2); }
-.body-label.is-ace::after { content: ""; position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-ink); }
+.body-label:is(.is-ace, .is-parker)::after { content: ""; position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-ink); }
 .body-label.is-up strong { top: -70px; }
 .body-label.is-up span { top: -48px; }
+/* satellites carry a name only, so it sits right on the line */
+.body-label:is(.is-goes, .is-npp, .is-iss, .is-hubble, .is-parker) strong { top: -50px; font-size: var(--text-sm); }
 
 .sim-banner { position: fixed; top: calc(var(--nav-height) + var(--space-sm)); left: 50%; transform: translateX(-50%); z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-md); background: var(--color-severe-wash); font-size: var(--text-sm); font-weight: 500; color: var(--color-level-severe); white-space: nowrap; }
 
