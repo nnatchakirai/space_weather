@@ -161,7 +161,7 @@ export const translations = {
         ionoHint: '별빛이 깜빡이듯 전리권 전자밀도 변화로 GPS 전파가 흔들리는 정도입니다 (S4 0.3 미만 안정 · L1 보정 전 1 TECU당 약 16 cm 지연).',
       },
       impact: {
-        title: '지상 5대 인프라 영향 및 3일 예보',
+        title: '분야별 영향과 3일 예보',
         desc: 'KASA 3일 예보와 3종 1~5등급 경보 확률(R 단파통신 · S 극항로 방사선 · G 지자기 폭풍)을 일상 인프라 영향으로 정리했습니다.',
         probTitle: '향후 3일간 경보 발생 확률',
         probLegend: {
@@ -191,6 +191,11 @@ export const translations = {
         sun: { name: '태양', fact: '지름 139만 km, 지구의 109배' },
         ace: { name: 'ACE', fact: '지구에서 150만 km' },
         earth: { name: '지구', fact: '지름 1만 2,756 km' },
+        goes: { name: 'GOES', fact: '' },
+        npp: { name: 'Suomi NPP', fact: '' },
+        iss: { name: 'ISS', fact: '' },
+        hubble: { name: '허블', fact: '' },
+        parker: { name: '파커 탐사선', fact: '' },
       },
       orbitHint: '드래그하면 회전하고 휠로 확대합니다. 천체에 커서를 올리면 설명이 나옵니다.',
       cameraPresets: {
@@ -199,6 +204,7 @@ export const translations = {
         wind: '태양풍 경로',
         earth: '지구 자기권',
         jeju: '제주 관측소',
+        parker: '파커 탐사선',
       },
       inspectorTitle: '관측값 한눈에 보기',
       kpLabel: 'Kp 전역 / Kk 한반도',
@@ -207,7 +213,7 @@ export const translations = {
       jejuLabel: '제주 자기장 (F)',
       ionoLabel: '이천 전리권 (S4 / TEC)',
       probLabel: '3일 경보 확률',
-      impactLabel: '5대 인프라 영향도',
+      impactLabel: '24시간 분야별 영향 (KASA 예보)',
       seriesLabel: '24시간 Kp / Kk 추이',
       simBanner: 'G4 극심한 지자기 폭풍 시뮬레이션 중 (가상 데이터)',
       tooltip: {
@@ -221,10 +227,17 @@ export const translations = {
         jeju: '제주 지구자기장 관측소',
         jejuDesc: '대한민국 제주(33.49°N, 126.53°E)에서 자기장 3축(Hx, Hy, Hz)과 총 세기(F)를 계측합니다.',
         satelliteImpact: '위성 운영 영향',
+        altitude: '고도',
+        parkerNow: (km: string, speed: string) => `지금 태양에서 ${km}만 km, 초속 ${speed} km`,
+        starlink: (year: number, speed: string, lap: number) =>
+          `${year}년에 발사한 인터넷 위성입니다. 초속 ${speed} km로 날며 ${lap}분마다 지구를 한 바퀴 돕니다.`,
         craft: {
           ace: { name: 'ACE 태양풍 관측위성', desc: '태양과 지구 사이 L1 지점에서 태양풍을 먼저 계측합니다. 이 화면의 태양풍 수치가 여기서 옵니다.' },
           goes: { name: 'GOES 정지궤도 위성', desc: '지구 자전과 함께 돌며 같은 자리를 내려다봅니다. 태양 X선과 고에너지 입자도 감시합니다.' },
           npp: { name: 'Suomi NPP 극궤도 위성', desc: '남극과 북극 상공을 지나며 구름, 오로라, 야간 불빛을 촬영합니다.' },
+          iss: { name: '국제우주정거장 (ISS)', desc: '우주비행사가 머무는 연구 시설입니다. 약 93분마다 지구를 한 바퀴 돕니다.' },
+          hubble: { name: '허블 우주망원경', desc: '1990년부터 대기 밖에서 우주를 찍어 온 망원경입니다.' },
+          parker: { name: '파커 태양 탐사선', desc: '태양 코로나 속까지 들어가 태양풍이 시작되는 곳을 직접 재는 NASA 탐사선입니다. 약 88일마다 태양을 한 바퀴 돕니다.' },
         },
       },
     },
@@ -325,7 +338,7 @@ export const translations = {
         ionoHint: '星が瞬くように電離圏の電子密度変化でGPS電波が揺らぐ度合いです (S4 0.3未満で安定・L1補正前で1 TECUあたり約16 cm遅延)。',
       },
       impact: {
-        title: '地上5大インフラ影響と3日間予報',
+        title: '分野別の影響と3日間予報',
         desc: 'KASAの3日間予報と3種1〜5段階の警報確率(R 短波通信・S 極域放射線・G 地磁気嵐)をインフラ別の影響度で整理しました。',
         probTitle: '今後3日間の警報発生確率',
         probLegend: {
@@ -355,6 +368,11 @@ export const translations = {
         sun: { name: '太陽', fact: '直径139万km、地球の109倍' },
         ace: { name: 'ACE', fact: '地球から150万km' },
         earth: { name: '地球', fact: '直径1万2,756km' },
+        goes: { name: 'GOES', fact: '' },
+        npp: { name: 'Suomi NPP', fact: '' },
+        iss: { name: 'ISS', fact: '' },
+        hubble: { name: 'ハッブル', fact: '' },
+        parker: { name: 'パーカー探査機', fact: '' },
       },
       orbitHint: 'ドラッグで回転、ホイールで拡大。天体にカーソルを合わせると説明が出ます。',
       cameraPresets: {
@@ -363,6 +381,7 @@ export const translations = {
         wind: '太陽風経路',
         earth: '地球磁気圏',
         jeju: '済州観測所',
+        parker: 'パーカー探査機',
       },
       inspectorTitle: '観測値の一覧',
       kpLabel: 'Kp 世界 / Kk 韓国',
@@ -371,7 +390,7 @@ export const translations = {
       jejuLabel: '済州 地磁気 (F)',
       ionoLabel: '利川 電離圏 (S4 / TEC)',
       probLabel: '3日間 警報確率',
-      impactLabel: '5大インフラ影響度',
+      impactLabel: '24時間の分野別影響 (KASA予報)',
       seriesLabel: '24時間 Kp / Kk 推移 (韓国時間)',
       simBanner: 'G4 極端な地磁気嵐シミュレーション中（仮想データ）',
       tooltip: {
@@ -385,10 +404,17 @@ export const translations = {
         jeju: '済州 地磁気観測所',
         jejuDesc: '韓国・済州(33.49°N, 126.53°E)で地磁気3軸(Hx, Hy, Hz)と全磁力(F)を計測します。',
         satelliteImpact: '衛星運用への影響',
+        altitude: '高度',
+        parkerNow: (km: string, speed: string) => `現在、太陽から${km}万km、秒速${speed} km`,
+        starlink: (year: number, speed: string, lap: number) =>
+          `${year}年に打ち上げられたインターネット衛星です。秒速${speed} kmで飛び、${lap}分で地球を1周します。`,
         craft: {
           ace: { name: 'ACE 太陽風観測衛星', desc: '太陽と地球の間のL1点で太陽風をいち早く計測します。この画面の太陽風の値はここから届きます。' },
           goes: { name: 'GOES 静止軌道衛星', desc: '地球の自転とともに回り、同じ場所を見守ります。太陽X線と高エネルギー粒子も監視します。' },
           npp: { name: 'Suomi NPP 極軌道衛星', desc: '北極と南極の上空を通り、雲、オーロラ、夜の光を撮影します。' },
+          iss: { name: '国際宇宙ステーション (ISS)', desc: '宇宙飛行士が滞在する研究施設です。約93分で地球を1周します。' },
+          hubble: { name: 'ハッブル宇宙望遠鏡', desc: '1990年から大気の外で宇宙を撮り続けている望遠鏡です。' },
+          parker: { name: 'パーカー・ソーラー・プローブ', desc: '太陽コロナの中まで入り、太陽風が生まれる場所を直接測るNASAの探査機です。約88日で太陽を1周します。' },
         },
       },
     },

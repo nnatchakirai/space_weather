@@ -104,7 +104,7 @@ export function createSky(pixelRatio: number) {
     `,
     transparent: true,
     depthWrite: false,
-    depthTest: false,
+    // drawn after the solid bodies, so the depth test is what keeps stars from shining through the Earth and Sun
     blending: THREE.AdditiveBlending,
   });
   owned.push(glowMat, glow.geometry, starGeo, starMat);

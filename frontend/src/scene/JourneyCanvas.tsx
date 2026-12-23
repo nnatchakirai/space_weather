@@ -434,11 +434,6 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       // --- 3. EARTH (d3-geo REAL ORTHOGRAPHIC GLOBE) & MAGNETOSPHERE ---
       if (earthX - earthR * 2.4 < width) {
         const shieldCompression = lerp(2.15, 1.48, kpNorm);
-        const auroraColor = isStorm
-          ? 'rgba(238, 102, 68, 0.72)'
-          : kpNorm > 0.45
-            ? 'rgba(240, 176, 92, 0.62)'
-            : 'rgba(122, 184, 238, 0.68)';
 
         // Magnetosphere bow shock & dipole loops
         ctx.save();
@@ -530,9 +525,10 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.save();
         ctx.translate(earthX, earthY);
         ctx.rotate(axisLean);
-        ctx.strokeStyle = auroraColor;
-        ctx.lineWidth = lerp(2.2, 5.2, kpNorm);
-        ctx.shadowColor = isStorm ? '#ee6644' : '#7ab8ee';
+        // oxygen green, as in the 3D scene
+        ctx.strokeStyle = 'rgba(84, 214, 138, 0.68)';
+        ctx.lineWidth = lerp(1.6, 3.2, kpNorm);
+        ctx.shadowColor = '#54d68a';
         ctx.shadowBlur = isStorm ? 12 : 6;
 
         for (const pole of [-1, 1]) {

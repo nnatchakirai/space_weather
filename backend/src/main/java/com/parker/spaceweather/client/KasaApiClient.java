@@ -157,7 +157,7 @@ public class KasaApiClient {
 			sunspots = List.of(new SunspotDto("4592", "N17W42", 17.0, -42.0, "유지(10→10)", "유지(1→1)"));
 		}
 
-		String overallLevel = computeOverallLevel(geo.kpCurrent(), geo.kkCurrent(), solarWind.bulkSpeed(), probs);
+		String overallLevel = computeOverallLevel(geo.kpCurrent(), geo.kkCurrent(), solarWind.bulkSpeed());
 		String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
 
 		return new SpaceWeatherSnapshotDto(
@@ -431,16 +431,16 @@ public class KasaApiClient {
 		return sampled;
 	}
 
-	private String computeOverallLevel(double kp, double kk, double speed, ProbabilitiesDto probs) {
+	/** Says how things are now, so it uses measurements only. Forecast probabilities are shown on their own. */
+	static String computeOverallLevel(double kp, double kk, double speed) {
 		double maxK = Math.max(kp, kk);
-		int g1 = probs.days().isEmpty() ? 0 : probs.days().get(0).g1();
 		if (maxK >= 7.0 || speed >= 750.0) {
 			return "SEVERE";
 		}
-		if (maxK >= 5.0 || speed >= 600.0 || g1 >= 60) {
+		if (maxK >= 5.0 || speed >= 600.0) {
 			return "WARNING";
 		}
-		if (maxK >= 4.0 || speed >= 500.0 || g1 >= 30) {
+		if (maxK >= 4.0 || speed >= 500.0) {
 			return "WATCH";
 		}
 		return "CALM";

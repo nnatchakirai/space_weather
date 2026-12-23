@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { SPACE_ASSETS } from '../graphics/spaceAssets';
 
-export type SpacecraftId = 'ace' | 'goes' | 'npp';
+export type SpacecraftId = 'ace' | 'goes' | 'npp' | 'iss' | 'hubble' | 'parker';
 
 interface SpacecraftSpec {
   file: string;
@@ -11,12 +11,17 @@ interface SpacecraftSpec {
   size: number;
   /** Turns the model so its working face looks along +z, the axis `lookAt` aims. */
   facing: [number, number, number];
+  /** Below 1 darkens a pale model that would otherwise glow. */
+  shade?: number;
 }
 
 const SPECS: Record<SpacecraftId, SpacecraftSpec> = {
   ace: { file: 'ace.glb', size: 0.16, facing: [Math.PI / 2, 0, 0] },
   goes: { file: 'goes.glb', size: 0.62, facing: [Math.PI / 2, 0, 0] },
   npp: { file: 'npp.glb', size: 0.4, facing: [Math.PI / 2, 0, 0] },
+  iss: { file: 'iss.glb', size: 0.6, facing: [-Math.PI / 2, 0, -Math.PI / 2] },
+  hubble: { file: 'hubble.glb', size: 0.32, facing: [-Math.PI / 2, 0, 0] },
+  parker: { file: 'parker.glb', size: 0.3, facing: [0, Math.PI, 0], shade: 0.32 },
 };
 
 /** The NASA files ship matte colours only, so the surface finish is set here from the part names. */
@@ -63,7 +68,7 @@ export function createSpacecraftLoader() {
 
   return {
     load(id: SpacecraftId): Spacecraft {
-      const { file, size, facing } = SPECS[id];
+      const { file, size, facing, shade = 1 } = SPECS[id];
       const group = new THREE.Group();
       const hitTarget = new THREE.Mesh(
         new THREE.SphereGeometry(size * 0.6, 10, 8),
@@ -80,9 +85,14 @@ export function createSpacecraftLoader() {
             release(model);
             return;
           }
+          const dimmed = new Set<THREE.Material>(); // parts share materials
           model.traverse((o) => {
             if (o instanceof THREE.Mesh) {
-              ([o.material].flat() as THREE.MeshStandardMaterial[]).forEach(finishMaterial);
+              ([o.material].flat() as THREE.MeshStandardMaterial[]).forEach((m) => {
+                finishMaterial(m);
+                if (shade < 1 && !dimmed.has(m)) m.color.multiplyScalar(shade);
+                dimmed.add(m);
+              });
             }
           });
           const box = new THREE.Box3().setFromObject(model);

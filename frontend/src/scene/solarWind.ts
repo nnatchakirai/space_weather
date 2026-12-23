@@ -31,6 +31,7 @@ export function createSolarWind(pixelRatio: number) {
     uNose: { value: MAGNETOPAUSE_NOSE * EARTH_RADIUS },
     uPx: { value: 1000 },
     uDpr: { value: pixelRatio },
+    uSun: { value: new THREE.Vector4(SUN_POS.x, SUN_POS.y, SUN_POS.z, SUN_RADIUS) },
   };
 
   const parts = REGIONS.map((r) => {
@@ -59,6 +60,7 @@ export function createSolarWind(pixelRatio: number) {
         attribute float aPace;
         uniform float uTravel, uNose, uPx, uDpr, uFrom, uLength, uSize, uPaceScale;
         uniform vec2 uAxis;
+        uniform vec4 uSun;
         varying float vAlpha;
         void main() {
           float along = fract(position.x + uTravel * aPace * uPaceScale / uLength);
@@ -75,6 +77,12 @@ export function createSolarWind(pixelRatio: number) {
           // specks smaller than a pixel dim instead of vanishing; ones right at the lens fade out
           vAlpha = clamp(px / 1.5, 0.35, 1.0) * (1.0 - smoothstep(16.0, 60.0, px));
           vAlpha *= smoothstep(0.0, 0.06, along) * (1.0 - smoothstep(0.86, 1.0, along));
+          // against the bright disc the wind would read as dust on the Sun, so it shows only once clear of it
+          vec3 ray = normalize(vec3(x, off) - cameraPosition);
+          vec3 toSun = uSun.xyz - cameraPosition;
+          float ahead = dot(toSun, ray);
+          float miss = length(toSun - ray * ahead) / uSun.w;
+          vAlpha *= mix(1.0, smoothstep(0.92, 1.25, miss), step(0.0, ahead) * 0.92);
         }
       `,
       fragmentShader: /* glsl */ `
