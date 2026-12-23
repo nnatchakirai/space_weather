@@ -1,6 +1,6 @@
-package com.solaris.spaceweather.service;
+package com.parker.spaceweather.service;
 
-import com.solaris.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
+import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;

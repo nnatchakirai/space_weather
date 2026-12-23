@@ -1,4 +1,4 @@
-package com.solaris.spaceweather.client;
+package com.parker.spaceweather.client;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;

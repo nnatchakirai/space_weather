@@ -1,4 +1,4 @@
-package com.solaris.spaceweather;
+package com.parker.spaceweather;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -6,9 +6,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableScheduling
-public class SolarisBackendApplication {
+public class ParkerBackendApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(SolarisBackendApplication.class, args);
+		SpringApplication.run(ParkerBackendApplication.class, args);
 	}
 }

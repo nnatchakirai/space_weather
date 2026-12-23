@@ -1,10 +1,10 @@
-package com.solaris.spaceweather;
+package com.parker.spaceweather;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class SolarisBackendApplicationTests {
+class ParkerBackendApplicationTests {
 
 	@Test
 	void contextLoads() {

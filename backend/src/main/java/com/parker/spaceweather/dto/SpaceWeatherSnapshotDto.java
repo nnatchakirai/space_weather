@@ -1,4 +1,4 @@
-package com.solaris.spaceweather.dto;
+package com.parker.spaceweather.dto;
 
 import java.util.List;
 import java.util.Map;
@@ -10,11 +10,14 @@ public record SpaceWeatherSnapshotDto(
 		String overallLevel,
 		GeomagneticDto geomagnetic,
 		SolarWindDto solarWind,
+		InterplanetaryMagDto interplanetaryMag,
 		ProbabilitiesDto probabilities,
 		JejuMagnetismDto jejuMagnetism,
+		IonosphereDto ionosphere,
 		List<SunspotDto> sunspots,
 		Map<String, String> sectorImpacts,
-		ForecastSummaryDto forecastSummary
+		ForecastSummaryDto forecastSummary,
+		List<Day27PointDto> outlook27
 ) {
 	public record GeomagneticDto(
 			double kpCurrent,
@@ -47,6 +50,24 @@ public record SpaceWeatherSnapshotDto(
 			double speed,
 			double density,
 			double temp
+	) {
+	}
+
+	public record InterplanetaryMagDto(
+			String observedAt,
+			String source,
+			double bt,
+			double bx,
+			double by,
+			double bz,
+			List<ImfPointDto> trend
+	) {
+	}
+
+	public record ImfPointDto(
+			String time,
+			double bt,
+			double bz
 	) {
 	}
 
@@ -93,6 +114,33 @@ public record SpaceWeatherSnapshotDto(
 			double lonDeg,
 			String sizeChange,
 			String magneticChange
+	) {
+	}
+
+	public record IonosphereDto(
+			String observedAt,
+			int satelliteCount,
+			double s4Avg,
+			double s4Max,
+			double s4Max24,
+			double tecAvg,
+			double tecMax,
+			List<IonospherePointDto> trend
+	) {
+	}
+
+	public record IonospherePointDto(
+			String time,
+			double s4Avg,
+			double s4Max,
+			double tecAvg
+	) {
+	}
+
+	public record Day27PointDto(
+			String date,
+			int flux,
+			double maxKp
 	) {
 	}
 
