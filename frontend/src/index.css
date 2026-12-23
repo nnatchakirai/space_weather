@@ -534,6 +534,17 @@ html:has(.unified-root) { scroll-padding-top: 0; }
   .unified-root .j-section.align-left::before { background: var(--scrim-text-narrow); }
 }
 
+/* Too narrow for the scene and the text side by side: the subject takes the upper part (cameraRig.ts), the text comes below it */
+@media (min-width: 781px) and (max-width: 900px) {
+  .unified-root .j-section.align-right,
+  .unified-root .j-section.align-left { justify-content: flex-start; align-items: stretch; padding-top: 50dvh; }
+  .unified-root .j-section .instrument-sheet { width: auto; }
+  .story-telemetry .tel-item { padding-inline: var(--space-sm); }
+  .story-telemetry .tel-item strong { font-size: var(--text-sm); }
+  .unified-root .j-section.align-right::before,
+  .unified-root .j-section.align-left::before { background: linear-gradient(to bottom, transparent 38dvh, var(--scrim-text) 50dvh); -webkit-mask-image: none; mask-image: none; }
+}
+
 /* compact controls: short labels on phones, one nav row */
 .label-short { display: none; }
 @media (max-width: 780px) {
