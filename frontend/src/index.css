@@ -392,6 +392,8 @@ a:hover { text-decoration-color: var(--color-accent); }
 /* ── Unified journey: one fixed 3D stage behind the scroll chapters ─────────── */
 .story-stage { position: fixed; inset: 0; z-index: var(--z-base); }
 .unified-root .j-section { padding-bottom: calc(var(--space-xl) + 4.5rem); }
+/* clear of the simulation banner */
+.unified-root.is-storm .j-section { padding-top: calc(var(--nav-height) + var(--space-xl) + 3rem); }
 .story-telemetry {
   position: fixed;
   inset: auto 0 0 0;

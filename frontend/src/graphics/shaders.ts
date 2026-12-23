@@ -569,6 +569,7 @@ export function createShieldMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uColor: { value: new THREE.Color(0x7ab8ee) },
       uOpacity: { value: 0.3 },
+      uStormMix: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
@@ -585,11 +586,16 @@ export function createShieldMaterial(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform float uOpacity;
+      uniform float uStormMix;
       varying vec3 vNormal;
       varying vec3 vViewDir;
       varying float vNose;
       void main() {
-        float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 3.0);
+        float f = 1.0 - abs(dot(normalize(vNormal), normalize(vViewDir)));
+        // a storm squeezes it close to the camera, where a hard bright outline reads as the edge of a red planet:
+        // there it is a faint band, soft on both sides
+        float band = pow(f, 5.0) * (1.0 - smoothstep(0.72, 1.0, f));
+        float rim = mix(pow(f, 3.0), band, uStormMix);
         gl_FragColor = vec4(uColor, rim * smoothstep(0.0, 0.55, vNose) * uOpacity);
       }
     `,

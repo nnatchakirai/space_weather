@@ -488,7 +488,8 @@ export function ObservatoryScene({
       wind.color.setHex(isStorm ? 0xee6644 : speedNorm > 0.45 ? 0xf0b05c : 0x7ab8ee);
 
       shieldMat.uniforms.uColor.value.setHex(isStorm ? 0xee6644 : 0x7ab8ee);
-      shieldMat.uniforms.uOpacity.value = isStorm ? 0.45 : 0.2;
+      shieldMat.uniforms.uOpacity.value = isStorm ? 0.13 : 0.2;
+      shieldMat.uniforms.uStormMix.value = isStorm ? 1 : 0;
 
       // Rotations
       earthSpinner.rotation.y = earthSpin(new Date());
