@@ -21,6 +21,7 @@ import {
 import { createSky } from '../graphics/sky';
 import { loadSpaceMaps } from '../graphics/spaceAssets';
 import { translations } from '../i18n/translations';
+import { formatSpotText } from '../journey/formatSpotText';
 import type { Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
 import { createBodyLabels } from './bodyLabels';
 import { type CameraPreset, createCameraRig } from './cameraRig';
@@ -664,7 +665,7 @@ export function ObservatoryScene({
             const sp = obj.userData.spot;
             info = {
               title: `${t.sunspot} ${sp.number} (${sp.location})`,
-              body: `${sp.sizeChange} / ${sp.magneticChange}`,
+              body: `${formatSpotText(sp.sizeChange, langRef.current)} / ${formatSpotText(sp.magneticChange, langRef.current)}`,
               x: pointerPx.x,
               y: pointerPx.y,
             };
