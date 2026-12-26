@@ -26,6 +26,8 @@ parker:
     base-url: https://spaceweather.kasa.go.kr/api
     connect-timeout-ms: 5000
     request-timeout-ms: 8000
+    download-timeout-ms: 60000
+    quick-wait-ms: 8000
     refresh-interval-ms: 300000
   noaa:
     imf-url: https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json
