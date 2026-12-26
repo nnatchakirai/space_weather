@@ -20,6 +20,7 @@ import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.SolarWindPointDto;
 import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
 import com.parker.spaceweather.repository.WeatherSnapshotRepository;
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -28,10 +29,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -48,16 +54,23 @@ public class SpaceWeatherService {
 	private final AtomicReference<SpaceWeatherSnapshotDto> cachedLive = new AtomicReference<>();
 	private final CopyOnWriteArrayList<SseEmitter> emitters = new CopyOnWriteArrayList<>();
 
-	public SpaceWeatherService(KasaApiClient kasaApiClient, WeatherSnapshotRepository snapshotRepository) {
+	private final Duration quickWait;
+
+	public SpaceWeatherService(
+			KasaApiClient kasaApiClient,
+			WeatherSnapshotRepository snapshotRepository,
+			@Value("${parker.kasa.quick-wait-ms:8000}") long quickWaitMs
+	) {
 		this.kasaApiClient = kasaApiClient;
 		this.snapshotRepository = snapshotRepository;
+		this.quickWait = Duration.ofMillis(quickWaitMs);
 	}
 
 	@EventListener(ApplicationReadyEvent.class)
 	public void initOnReady() {
 		Thread.ofVirtual().start(() -> {
 			try {
-				refreshLiveSnapshot();
+				refresh(false);
 			} catch (Exception e) {
 				log.warn("Initial space weather fetch failed: {}", e.getMessage());
 			}
@@ -67,7 +80,7 @@ public class SpaceWeatherService {
 	@Scheduled(fixedDelayString = "${parker.kasa.refresh-interval-ms:300000}", initialDelayString = "${parker.kasa.refresh-interval-ms:300000}")
 	public void scheduledRefresh() {
 		try {
-			refreshLiveSnapshot();
+			refresh(false);
 		} catch (Exception e) {
 			log.warn("Scheduled space weather refresh failed: {}", e.getMessage());
 		}
@@ -79,24 +92,51 @@ public class SpaceWeatherService {
 		}
 		SpaceWeatherSnapshotDto current = cachedLive.get();
 		if (current == null) {
-			current = refreshLiveSnapshot();
+			current = refresh(false);
 		}
 		return current;
 	}
 
-	public synchronized SpaceWeatherSnapshotDto refreshLiveSnapshot() {
+	/** Asks every feed again, whether or not it is due. */
+	public SpaceWeatherSnapshotDto refreshLiveSnapshot() {
+		return refresh(true);
+	}
+
+	/** Publishes what has arrived after a short wait. Feeds that are still downloading are added when they finish. */
+	private synchronized SpaceWeatherSnapshotDto refresh(boolean force) {
+		List<CompletableFuture<Void>> feeds = kasaApiClient.refresh(force);
+		try {
+			CompletableFuture.allOf(feeds.toArray(CompletableFuture[]::new))
+					.get(quickWait.toMillis(), TimeUnit.MILLISECONDS);
+		} catch (TimeoutException e) {
+			log.info("Some feeds are still downloading; they are added when they arrive");
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (ExecutionException e) {
+			log.warn("Space weather refresh ended early: {}", e.toString());
+		}
+		List<CompletableFuture<Void>> late = feeds.stream().filter(feed -> !feed.isDone()).toList();
 		SpaceWeatherSnapshotDto previous = cachedLive.get();
-		SpaceWeatherSnapshotDto fetched = kasaApiClient.fetchLiveSnapshot();
-		if ("FALLBACK".equals(fetched.sourceStatus()) && previous != null) {
+		SpaceWeatherSnapshotDto published = publish();
+		if (published != previous) {
+			persistSnapshot(published);
+		}
+		late.forEach(feed -> feed.thenRunAsync(this::publish));
+		return published;
+	}
+
+	private synchronized SpaceWeatherSnapshotDto publish() {
+		SpaceWeatherSnapshotDto previous = cachedLive.get();
+		SpaceWeatherSnapshotDto snapshot = kasaApiClient.snapshot();
+		if ("FALLBACK".equals(snapshot.sourceStatus()) && previous != null) {
 			return previous;
 		}
-		cachedLive.set(fetched);
-		persistSnapshot(fetched);
-		broadcast(fetched);
+		cachedLive.set(snapshot);
+		broadcast(snapshot);
 		log.info("Space weather snapshot refreshed: status={}, level={}, kp={}, speed={}",
-				fetched.sourceStatus(), fetched.overallLevel(),
-				fetched.geomagnetic().kpCurrent(), fetched.solarWind().bulkSpeed());
-		return fetched;
+				snapshot.sourceStatus(), snapshot.overallLevel(),
+				snapshot.geomagnetic().kpCurrent(), snapshot.solarWind().bulkSpeed());
+		return snapshot;
 	}
 
 	public List<WeatherSnapshotEntity> getRecentHistory() {
