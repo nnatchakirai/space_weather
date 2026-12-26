@@ -65,7 +65,7 @@ export function UnifiedJourney({ snapshot, lang, onChangeMode, exploring, onExit
 
   return (
     <div
-      className={`journey-root unified-root ${isStorm ? 'is-storm' : ''} ${exploring ? 'is-exploring' : ''}`}
+      className={`journey-root unified-root ${isStorm ? 'is-storm' : ''} ${exploring ? 'is-exploring' : ''} ${use3D ? 'has-3d' : ''}`}
       style={{ '--journey': progress.toFixed(3) } as CSSProperties}
     >
       <div className="story-stage" aria-hidden="true">

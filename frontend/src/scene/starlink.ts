@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SPACE_ASSETS } from '../graphics/spaceAssets';
-import { equinoxTurn, TIME_LAPSE } from './astronomy';
+import { equinoxTurn, ORBIT_LAPSE } from './astronomy';
 import { EARTH_MODEL_RADIUS } from './scale';
 import meta from './starlink.meta.json';
 
@@ -181,7 +181,7 @@ export function createStarlink(pixelRatio: number) {
           orbit[k * 3] = incl;
           orbit[k * 3 + 1] = ((raw[at + 1] / 65535) * TAU - 1.5 * bulge * c * days) % TAU;
           orbit[k * 3 + 2] = ((raw[at + 2] / 65535) * TAU + (n * TAU + 0.75 * bulge * (5 * c * c - 1)) * days) % TAU;
-          rate[k] = ((n * TAU) / 86400) * TIME_LAPSE;
+          rate[k] = ((n * TAU) / 86400) * ORBIT_LAPSE;
           height[k] = (km / EARTH_KM) * EARTH_MODEL_RADIUS;
           facts.push({
             number: raw[at + 4],
@@ -256,7 +256,7 @@ export function createStarlink(pixelRatio: number) {
       if (!asked) picked = -1;
       asked = false;
       // a picked satellite slows to its real speed, so there is time to read about it
-      pace += ((picked >= 0 ? 1 / TIME_LAPSE : 1) - pace) * Math.min(1, dt * 8);
+      pace += ((picked >= 0 ? 1 / ORBIT_LAPSE : 1) - pace) * Math.min(1, dt * 8);
       seconds.value += dt * pace;
       globe.value = globeRadius;
       const target = state === 'ready' ? 1 - THREE.MathUtils.smoothstep(distance, FULL_FROM, SEEN_FROM) : 0;

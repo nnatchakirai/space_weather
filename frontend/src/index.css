@@ -301,6 +301,8 @@ a:hover { text-decoration-color: var(--color-accent); }
 .cam-btn.is-active { background: var(--color-rule); color: var(--color-ink); box-shadow: inset 2px 0 0 var(--color-accent); }
 .is-storm .cam-btn.is-active { box-shadow: inset 2px 0 0 var(--color-level-severe); }
 .cam-dock__hint { padding: var(--space-md); font-size: var(--text-sm); line-height: 1.5; color: var(--color-muted); }
+.cam-dock__hint p { margin: 0; }
+.cam-dock__hint p + p { margin-top: var(--space-sm); }
 
 .inspector { grid-area: inspector; background: var(--sky-panel); backdrop-filter: blur(6px); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .inspector.is-open { width: 20rem; }
@@ -442,6 +444,13 @@ html:has(.unified-root) { scroll-padding-top: 0; }
  * It also fades out at the top and bottom of the section, so while one chapter passes into the next
  * there is no hard seam and the scene is not covered by a section-high slab. */
 .unified-root .j-section { position: relative; }
+/* the Sun turns with a sideways drag; up and down still scroll the page */
+.unified-root #sun { touch-action: pan-y; }
+.can-turn-sun .unified-root #sun { cursor: grab; }
+.is-turning-sun .unified-root #sun { cursor: grabbing; }
+.unified-root .instrument-sheet { cursor: auto; }
+.turn-hint { display: none; }
+.has-3d .turn-hint { display: block; }
 .unified-root .j-section.align-right::before,
 .unified-root .j-section.align-left::before {
   content: "";

@@ -22,8 +22,13 @@ function sunLongitude(date: Date): { mean: number; true: number } {
   return { mean, true: mean + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g) };
 }
 
-/** While exploring, the globe and the satellites around it all run this many times faster than life. */
-export const TIME_LAPSE = 30;
+/** While exploring, the globe turns this many times faster than life: a day in 4 minutes. */
+export const TIME_LAPSE = 360;
+/**
+ * The satellites in low orbit run this many times faster than life: the ISS laps the Earth in about 93 seconds.
+ * Slower than the globe's pace on purpose, so they are easy to follow. The explore panel tells visitors both numbers.
+ */
+export const ORBIT_LAPSE = 60;
 
 /** Ecliptic longitude of the Earth seen from the Sun. */
 function earthLongitude(date: Date): number {

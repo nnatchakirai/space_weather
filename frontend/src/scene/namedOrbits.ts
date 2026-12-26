@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { equinoxTurn, TIME_LAPSE } from './astronomy';
+import { equinoxTurn, ORBIT_LAPSE } from './astronomy';
 import orbits from './named-orbits.json';
 import { EARTH_MODEL_RADIUS } from './scale';
 
@@ -21,7 +21,7 @@ export function createNamedOrbit(id: NamedId, craft: THREE.Object3D, now: Date) 
   const bulge = 1.08263e-3 * (EARTH_KM / km) ** 2 * o.turnsPerDay * 360;
   const node = (o.node - 1.5 * bulge * c * days) * RAD;
   const start = (o.place + (o.turnsPerDay * 360 + 0.75 * bulge * (5 * c * c - 1)) * days) * RAD;
-  const rate = ((o.turnsPerDay * Math.PI * 2) / 86400) * TIME_LAPSE;
+  const rate = ((o.turnsPerDay * Math.PI * 2) / 86400) * ORBIT_LAPSE;
   const height = (km / EARTH_KM) * EARTH_MODEL_RADIUS;
 
   const frame = new THREE.Group();
