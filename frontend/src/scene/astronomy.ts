@@ -22,8 +22,8 @@ function sunLongitude(date: Date): { mean: number; true: number } {
   return { mean, true: mean + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g) };
 }
 
-/** While exploring, the globe and the satellites around it all run this many times faster than life. */
-export const TIME_LAPSE = 30;
+/** While exploring, the globe and the satellites around it all run this many times faster than life: a day in 12 minutes. */
+export const TIME_LAPSE = 120;
 
 /** Ecliptic longitude of the Earth seen from the Sun. */
 function earthLongitude(date: Date): number {

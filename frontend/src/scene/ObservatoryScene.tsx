@@ -473,6 +473,7 @@ export function ObservatoryScene({
     const grabNdc = new THREE.Vector2();
     const sunTurn = createSunTurn(sunSpinner, {
       active: () => !interactiveRef.current && presetRef.current === 'sun',
+      exploring: () => interactiveRef.current,
       onSun: (x, y) => {
         const rect = renderer.domElement.getBoundingClientRect();
         grabNdc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);

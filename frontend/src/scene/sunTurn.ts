@@ -3,12 +3,16 @@ import * as THREE from 'three';
 /** How quickly a released turn coasts to rest, and how quickly the Sun faces the Earth again, per second. */
 const COAST = 3;
 const RETURN = 2.5;
+/** While exploring the Sun turns by itself, once in five minutes. In life it takes about 27 days as seen from the Earth. */
+const EXPLORE_RATE = (Math.PI * 2) / 300;
 /** What lies over the scene and keeps its own pointer: text to select, buttons to press. */
 const OVER_SCENE = 'header, nav, button, a, .instrument-sheet, .story-telemetry, .sim-banner';
 
 interface SunTurnOptions {
   /** True while the story shows the Sun up close. */
   active: () => boolean;
+  /** True while the visitor explores freely and drags move the camera instead. */
+  exploring: () => boolean;
   /** Whether this point of the window lies on the Sun. */
   onSun: (x: number, y: number) => boolean;
   /** The Sun's radius on the screen in pixels. */
@@ -20,7 +24,7 @@ interface SunTurnOptions {
  * turns as one, because this changes the side looked at, not the time: the spots keep the places reported today.
  * It listens on the window, since the story's sections lie over the scene. Vertical moves still scroll the page.
  */
-export function createSunTurn(spinner: THREE.Object3D, { active, onSun, radiusPx }: SunTurnOptions) {
+export function createSunTurn(spinner: THREE.Object3D, { active, exploring, onSun, radiusPx }: SunTurnOptions) {
   const root = document.documentElement;
   let held: number | null = null;
   let lastX = 0;
@@ -75,7 +79,12 @@ export function createSunTurn(spinner: THREE.Object3D, { active, onSun, radiusPx
       return held !== null;
     },
     update(dt: number) {
-      if (!active()) {
+      if (exploring()) {
+        root.classList.remove('can-turn-sun');
+        speed = 0;
+        // west is to the right with north up, so the near side moves that way, as the real one does
+        turn += dt * EXPLORE_RATE;
+      } else if (!active()) {
         root.classList.remove('can-turn-sun');
         speed = 0;
         // back the short way to the side that faces the Earth
