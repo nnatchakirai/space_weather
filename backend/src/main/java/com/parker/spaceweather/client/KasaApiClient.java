@@ -1,7 +1,11 @@
 package com.parker.spaceweather.client;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto;
 import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.Day27PointDto;
 import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.DayProbDto;
@@ -20,6 +24,8 @@ import com.parker.spaceweather.dto.SpaceWeatherSnapshotDto.SunspotDto;
 import com.parker.spaceweather.service.KasaDay27Parser;
 import com.parker.spaceweather.service.KasaDay3Parser;
 import com.parker.spaceweather.service.NoaaImfParser;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -33,8 +39,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
+import java.util.zip.GZIPInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,10 +58,15 @@ public class KasaApiClient {
 	private static final Logger log = LoggerFactory.getLogger(KasaApiClient.class);
 	private static final double MISSING_VALUE_THRESHOLD = -90000.0;
 	private static final int MAX_TREND_POINTS = 30;
+	/** Jeju sends one row a second, about 5 MB for 14 hours. Only the newest 3 hours are used, so only those are read. */
+	private static final int JEJU_ROWS = 10800;
+	/** How long the last measurement may stand in while its feed keeps failing. */
+	private static final Duration KEEP_MEASUREMENT = Duration.ofHours(1);
 
 	private final String baseUrl;
 	private final String noaaImfUrl;
 	private final Duration requestTimeout;
+	private final Duration downloadTimeout;
 	private final HttpClient httpClient;
 	private final ObjectMapper objectMapper;
 	private final KasaDay3Parser day3Parser;
@@ -57,11 +74,23 @@ public class KasaApiClient {
 	private final NoaaImfParser noaaImfParser;
 	private final ExecutorService virtualExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
+	private final Feed<GeomagneticDto> kindex;
+	private final Feed<ProbabilitiesDto> probabilities;
+	private final Feed<SolarWindDto> solarWind;
+	private final Feed<InterplanetaryMagDto> imf;
+	private final Feed<JejuMagnetismDto> jeju;
+	private final Feed<IonosphereDto> ionosphere;
+	private final Feed<JsonNode> day;
+	private final Feed<JsonNode> day3;
+	private final Feed<JsonNode> day27;
+	private final List<Feed<?>> feeds;
+
 	public KasaApiClient(
 			@Value("${parker.kasa.base-url:https://spaceweather.kasa.go.kr/api}") String baseUrl,
 			@Value("${parker.noaa.imf-url:https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json}") String noaaImfUrl,
 			@Value("${parker.kasa.connect-timeout-ms:5000}") long connectTimeoutMs,
 			@Value("${parker.kasa.request-timeout-ms:8000}") long requestTimeoutMs,
+			@Value("${parker.kasa.download-timeout-ms:60000}") long downloadTimeoutMs,
 			ObjectMapper objectMapper,
 			KasaDay3Parser day3Parser,
 			KasaDay27Parser day27Parser,
@@ -70,6 +99,7 @@ public class KasaApiClient {
 		this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
 		this.noaaImfUrl = noaaImfUrl;
 		this.requestTimeout = Duration.ofMillis(requestTimeoutMs);
+		this.downloadTimeout = Duration.ofMillis(downloadTimeoutMs);
 		this.objectMapper = objectMapper;
 		this.day3Parser = day3Parser;
 		this.day27Parser = day27Parser;
@@ -79,49 +109,71 @@ public class KasaApiClient {
 				.followRedirects(HttpClient.Redirect.NORMAL)
 				.executor(virtualExecutor)
 				.build();
+
+		// Updated at least every few minutes. Kp and Kk belong here too: a new Kp appears first and its Kk follows later.
+		this.kindex = frequent("/kindex", this::parseGeomagnetic);
+		this.solarWind = frequent("/ace/sw", this::parseSolarWind);
+		this.jeju = new Feed<>("/magnetism/jeju", KEEP_MEASUREMENT,
+				() -> parseJejuMagnetism(fetchKasa("/magnetism/jeju", JEJU_ROWS)), (v, at) -> null);
+		// A new quarter-hour is added every 15 minutes.
+		this.ionosphere = new Feed<>("/ionosphere/icheon", KEEP_MEASUREMENT,
+				() -> parseIonosphere(fetchKasa("/ionosphere/icheon")), (v, at) -> at.plus(Duration.ofMinutes(15)));
+		this.imf = new Feed<>("NOAA IMF", KEEP_MEASUREMENT, () -> parseImf(fetchUrlJson(noaaImfUrl, "NOAA IMF")), (v, at) -> null);
+		// Stamped about once a day so far, but it may be revised, so it is looked at every hour.
+		this.probabilities = new Feed<>("/prob", Duration.ofDays(1),
+				() -> parseProbabilities(fetchKasa("/prob")), (v, at) -> at.plus(Duration.ofHours(1)));
+		this.day = forecast("/forecast/day?count=1", Duration.ofHours(3));
+		this.day3 = forecast("/forecast/day3?count=1", Duration.ofDays(1));
+		this.day27 = forecast("/forecast/day27?count=1", Duration.ofDays(7));
+		this.feeds = List.of(kindex, probabilities, solarWind, day, day3, day27, jeju, ionosphere, imf);
 	}
 
-	public SpaceWeatherSnapshotDto fetchLiveSnapshot() {
-		CompletableFuture<JsonNode> kindexF = fetchAsync("/kindex");
-		CompletableFuture<JsonNode> probF = fetchAsync("/prob");
-		CompletableFuture<JsonNode> aceSwF = fetchAsync("/ace/sw");
-		CompletableFuture<JsonNode> dayF = fetchAsync("/forecast/day?count=1");
-		CompletableFuture<JsonNode> day3F = fetchAsync("/forecast/day3?count=1");
-		CompletableFuture<JsonNode> day27F = fetchAsync("/forecast/day27?count=1");
-		CompletableFuture<JsonNode> jejuF = fetchAsync("/magnetism/jeju");
-		CompletableFuture<JsonNode> ionoF = fetchAsync("/ionosphere/icheon");
-		CompletableFuture<JsonNode> imfF = fetchAsyncUrl(noaaImfUrl, "NOAA IMF");
+	private <T> Feed<T> frequent(String path, Function<JsonNode, T> parse) {
+		return new Feed<>(path, KEEP_MEASUREMENT, () -> parse.apply(fetchKasa(path)), (v, at) -> null);
+	}
 
-		CompletableFuture.allOf(kindexF, probF, aceSwF, dayF, day3F, day27F, jejuF, ionoF, imfF).join();
+	/** A forecast is asked for again once the next issue should be out, then every few minutes until it is. */
+	private Feed<JsonNode> forecast(String path, Duration issuedEvery) {
+		return new Feed<>(path, issuedEvery.multipliedBy(2), () -> firstListItem(fetchKasa(path)),
+				(item, at) -> nextIssue(item.path("date").asText(""), issuedEvery, at));
+	}
 
-		JsonNode kindexNode = kindexF.join();
-		JsonNode probNode = probF.join();
-		JsonNode aceSwNode = aceSwF.join();
-		JsonNode dayNode = dayF.join();
-		JsonNode day3Node = day3F.join();
-		JsonNode day27Node = day27F.join();
-		JsonNode jejuNode = jejuF.join();
-		JsonNode ionoNode = ionoF.join();
-		JsonNode imfNode = imfF.join();
-
-		int successCount = 0;
-		for (JsonNode n : new JsonNode[]{kindexNode, probNode, aceSwNode, dayNode, day3Node, day27Node, jejuNode, ionoNode}) {
-			if (n != null && !n.path("Error").asBoolean(false)) {
-				successCount++;
-			}
+	static Instant nextIssue(String issuedKst, Duration issuedEvery, Instant askedAt) {
+		Instant issued = KasaTimes.kstMinuteToInstant(issuedKst);
+		if (issued == null || issued.isAfter(askedAt)) {
+			return null;
 		}
-		if (imfNode != null && imfNode.isArray() && !imfNode.isEmpty()) {
-			successCount++;
-		}
+		return issued.plus(issuedEvery);
+	}
 
-		String sourceStatus = successCount == 9 ? "LIVE" : (successCount > 0 ? "PARTIAL" : "FALLBACK");
+	/**
+	 * Asks every feed that is due, or all of them with {@code force}.
+	 * Each result completes when its feed has answered, failed or run out of time; {@link #snapshot()} can be read before that.
+	 */
+	public List<CompletableFuture<Void>> refresh(boolean force) {
+		Instant now = Instant.now();
+		return feeds.stream().map(feed -> feed.refresh(now, force, virtualExecutor)).toList();
+	}
 
-		GeomagneticDto geo = parseGeomagnetic(kindexNode);
-		ProbabilitiesDto probs = parseProbabilities(probNode);
-		SolarWindDto solarWind = parseSolarWind(aceSwNode);
-		InterplanetaryMagDto imf = noaaImfParser.parse(imfNode);
-		JejuMagnetismDto jeju = parseJejuMagnetism(jejuNode);
-		IonosphereDto ionosphere = parseIonosphere(ionoNode);
+	/** Puts together the newest value of each feed. */
+	public SpaceWeatherSnapshotDto snapshot() {
+		Instant now = Instant.now();
+		long okCount = feeds.stream().filter(Feed::isOk).count();
+		String sourceStatus = okCount == feeds.size() ? "LIVE" : (okCount > 0 ? "PARTIAL" : "FALLBACK");
+
+		GeomagneticDto geo = orElse(kindex.value(now), new GeomagneticDto(2.0, 2.0, 3.0, 3.0, "", List.of()));
+		ProbabilitiesDto probs = orElse(probabilities.value(now), new ProbabilitiesDto("", List.of(
+				new DayProbDto(1, 1, 1, 1, 1, 10, 1),
+				new DayProbDto(2, 1, 1, 1, 1, 10, 1),
+				new DayProbDto(3, 1, 1, 1, 1, 10, 1)
+		)));
+		SolarWindDto wind = orElse(solarWind.value(now), new SolarWindDto(380.0, 10.0, 45000.0, "", List.of()));
+		InterplanetaryMagDto imfNow = orElse(imf.value(now), new InterplanetaryMagDto("", "", 0.0, 0.0, 0.0, 0.0, List.of()));
+		JejuMagnetismDto jejuNow = orElse(jeju.value(now), new JejuMagnetismDto("", 32100.0, -3580.0, 37100.0, 49200.0, List.of()));
+		IonosphereDto ionosphereNow = orElse(ionosphere.value(now), new IonosphereDto("", 0, 0.0, 0.0, 0.0, 0.0, 0.0, List.of()));
+		JsonNode dayItem = day.value(now);
+		JsonNode day3Item = day3.value(now);
+		JsonNode day27Item = day27.value(now);
 
 		String dayTitle = "";
 		String daySummary = "";
@@ -131,34 +183,32 @@ public class KasaApiClient {
 		List<Day27PointDto> outlook27 = List.of();
 		Map<String, String> sectorImpacts = KasaDay3Parser.defaultSectorImpacts();
 
-		if (dayNode != null && dayNode.path("list").isArray() && !dayNode.path("list").isEmpty()) {
-			JsonNode first = dayNode.path("list").get(0);
-			dayTitle = first.path("subject").asText("");
-			daySummary = cleanSummary(first.path("content").asText(""));
-			writer = first.path("writer").asText("");
+		if (dayItem != null) {
+			dayTitle = dayItem.path("subject").asText("");
+			daySummary = cleanSummary(dayItem.path("content").asText(""));
+			writer = dayItem.path("writer").asText("");
 		}
 
-		if (day3Node != null && day3Node.path("list").isArray() && !day3Node.path("list").isEmpty()) {
-			JsonNode first = day3Node.path("list").get(0);
-			day3Title = first.path("subject").asText("");
+		if (day3Item != null) {
+			day3Title = day3Item.path("subject").asText("");
 			if (writer.isBlank()) {
-				writer = first.path("writer").asText("");
+				writer = day3Item.path("writer").asText("");
 			}
-			String content = first.path("content").asText("");
+			String content = day3Item.path("content").asText("");
 			sunspots = day3Parser.parseSunspots(content);
 			sectorImpacts = day3Parser.parseSectorImpacts(content);
 		}
 
-		if (day27Node != null && day27Node.path("list").isArray() && !day27Node.path("list").isEmpty()) {
-			outlook27 = day27Parser.parseForecast(day27Node.path("list").get(0).path("content").asText(""));
+		if (day27Item != null) {
+			outlook27 = day27Parser.parseForecast(day27Item.path("content").asText(""));
 		}
 
 		if (sunspots.isEmpty() && "FALLBACK".equals(sourceStatus)) {
 			sunspots = List.of(new SunspotDto("4592", "N17W42", 17.0, -42.0, "유지(10→10)", "유지(1→1)"));
 		}
 
-		String overallLevel = computeOverallLevel(geo.kpCurrent(), geo.kkCurrent(), solarWind.bulkSpeed());
-		String fetchedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString();
+		String overallLevel = computeOverallLevel(geo.kpCurrent(), geo.kkCurrent(), wind.bulkSpeed());
+		String fetchedAt = now.truncatedTo(ChronoUnit.SECONDS).toString();
 
 		return new SpaceWeatherSnapshotDto(
 				"LIVE",
@@ -166,11 +216,11 @@ public class KasaApiClient {
 				sourceStatus,
 				overallLevel,
 				geo,
-				solarWind,
-				imf,
+				wind,
+				imfNow,
 				probs,
-				jeju,
-				ionosphere,
+				jejuNow,
+				ionosphereNow,
 				sunspots,
 				sectorImpacts,
 				new ForecastSummaryDto(dayTitle, daySummary, day3Title, writer),
@@ -178,37 +228,97 @@ public class KasaApiClient {
 		);
 	}
 
-	private CompletableFuture<JsonNode> fetchAsync(String path) {
-		return fetchAsyncUrl(baseUrl + path, "KASA API " + path);
+	private static <T> T orElse(T value, T standIn) {
+		return value != null ? value : standIn;
 	}
 
-	private CompletableFuture<JsonNode> fetchAsyncUrl(String url, String label) {
-		return CompletableFuture.supplyAsync(() -> fetchUrlJson(url, label), virtualExecutor);
+	private JsonNode fetchKasa(String path) {
+		return fetchKasa(path, Integer.MAX_VALUE);
+	}
+
+	private JsonNode fetchKasa(String path, int maxRows) {
+		JsonNode root = fetchUrlJson(baseUrl + path, "KASA API " + path, maxRows);
+		return root != null && root.path("Error").asBoolean(false) ? null : root;
+	}
+
+	private static JsonNode firstListItem(JsonNode root) {
+		return root == null ? null : root.path("list").get(0);
+	}
+
+	private InterplanetaryMagDto parseImf(JsonNode root) {
+		InterplanetaryMagDto parsed = noaaImfParser.parse(root);
+		return parsed.observedAt().isBlank() ? null : parsed;
 	}
 
 	private JsonNode fetchUrlJson(String url, String label) {
+		return fetchUrlJson(url, label, Integer.MAX_VALUE);
+	}
+
+	/** The request timeout stops at the response headers, so the download as a whole gets a limit of its own. */
+	private JsonNode fetchUrlJson(String url, String label, int maxRows) {
+		Future<JsonNode> download = virtualExecutor.submit(() -> download(url, label, maxRows));
 		try {
-			HttpRequest request = HttpRequest.newBuilder()
-					.uri(URI.create(url))
-					.timeout(requestTimeout)
-					.header("Accept", "application/json")
-					.GET()
-					.build();
-			HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+			return download.get(downloadTimeout.toMillis(), TimeUnit.MILLISECONDS);
+		} catch (TimeoutException e) {
+			log.warn("{} given up after {} ms", label, downloadTimeout.toMillis());
+		} catch (ExecutionException e) {
+			log.warn("{} request failed: {}", label, e.getCause().toString());
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} finally {
+			download.cancel(true);
+		}
+		return null;
+	}
+
+	private JsonNode download(String url, String label, int maxRows) throws IOException, InterruptedException {
+		HttpRequest request = HttpRequest.newBuilder()
+				.uri(URI.create(url))
+				.timeout(requestTimeout)
+				.header("Accept", "application/json")
+				.header("Accept-Encoding", "gzip")
+				.GET()
+				.build();
+		HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+		try (InputStream raw = response.body()) {
 			if (response.statusCode() != 200) {
 				log.warn("{} returned status {}", label, response.statusCode());
 				return null;
 			}
-			return objectMapper.readTree(response.body());
-		} catch (Exception e) {
-			log.warn("{} request failed: {}", label, e.getMessage());
-			return null;
+			boolean gzip = response.headers().firstValue("Content-Encoding").orElse("").equalsIgnoreCase("gzip");
+			InputStream body = gzip ? new GZIPInputStream(raw) : raw;
+			return maxRows == Integer.MAX_VALUE ? objectMapper.readTree(body) : readNewestRows(body, maxRows);
 		}
+	}
+
+	/** Reads a KASA answer up to the given number of "Data" rows, newest first, and leaves the rest undownloaded. */
+	private JsonNode readNewestRows(InputStream body, int maxRows) throws IOException {
+		ObjectNode root = objectMapper.createObjectNode();
+		try (JsonParser parser = objectMapper.createParser(body)) {
+			if (parser.nextToken() != JsonToken.START_OBJECT) {
+				return null;
+			}
+			while (parser.nextToken() == JsonToken.FIELD_NAME) {
+				String field = parser.currentName();
+				if (parser.nextToken() != JsonToken.START_ARRAY || !field.equals("Data")) {
+					root.set(field, parser.readValueAsTree());
+					continue;
+				}
+				ArrayNode rows = root.putArray(field);
+				while (parser.nextToken() != JsonToken.END_ARRAY) {
+					rows.add(parser.<JsonNode>readValueAsTree());
+					if (rows.size() >= maxRows) {
+						return root;
+					}
+				}
+			}
+		}
+		return root;
 	}
 
 	private GeomagneticDto parseGeomagnetic(JsonNode root) {
 		if (root == null || !root.has("Kindex")) {
-			return new GeomagneticDto(2.0, 2.0, 3.0, 3.0, "", List.of());
+			return null;
 		}
 		JsonNode k = root.path("Kindex");
 		List<KpPointDto> series = new ArrayList<>();
@@ -235,11 +345,7 @@ public class KasaApiClient {
 
 	private ProbabilitiesDto parseProbabilities(JsonNode root) {
 		if (root == null || !root.has("prob")) {
-			return new ProbabilitiesDto("", List.of(
-					new DayProbDto(1, 1, 1, 1, 1, 10, 1),
-					new DayProbDto(2, 1, 1, 1, 1, 10, 1),
-					new DayProbDto(3, 1, 1, 1, 1, 10, 1)
-			));
+			return null;
 		}
 		JsonNode p = root.path("prob");
 		List<DayProbDto> days = new ArrayList<>();
@@ -259,7 +365,7 @@ public class KasaApiClient {
 
 	private SolarWindDto parseSolarWind(JsonNode root) {
 		if (root == null || !root.path("Data").isArray()) {
-			return new SolarWindDto(380.0, 10.0, 45000.0, "", List.of());
+			return null;
 		}
 		List<SolarWindPointDto> valid = new ArrayList<>();
 		int windowLimit = Math.min(root.path("Data").size(), 240);
@@ -273,7 +379,7 @@ public class KasaApiClient {
 			}
 		}
 		if (valid.isEmpty()) {
-			return new SolarWindDto(380.0, 10.0, 45000.0, root.path("LastUpdate").asText(""), List.of());
+			return null;
 		}
 		SolarWindPointDto latest = valid.get(0);
 		List<SolarWindPointDto> trend = downsampleAscending(valid, MAX_TREND_POINTS);
@@ -288,12 +394,11 @@ public class KasaApiClient {
 
 	private JejuMagnetismDto parseJejuMagnetism(JsonNode root) {
 		if (root == null || !root.path("Data").isArray()) {
-			return new JejuMagnetismDto("", 32100.0, -3580.0, 37100.0, 49200.0, List.of());
+			return null;
 		}
 		List<MagPointDto> valid = new ArrayList<>();
-		// Jeju emits 1-second samples (~50,400 items). Sample recent ~3 hours (10,800s) with stride for low memory/CPU.
 		JsonNode data = root.path("Data");
-		int maxLookback = Math.min(data.size(), 10800);
+		int maxLookback = Math.min(data.size(), JEJU_ROWS);
 		int stride = Math.max(1, maxLookback / 120);
 		for (int i = 0; i < maxLookback; i += stride) {
 			JsonNode item = data.get(i);
@@ -306,7 +411,7 @@ public class KasaApiClient {
 			}
 		}
 		if (valid.isEmpty()) {
-			return new JejuMagnetismDto("", 32100.0, -3580.0, 37100.0, 49200.0, List.of());
+			return null;
 		}
 		MagPointDto latest = valid.get(0);
 		List<MagPointDto> trend = downsampleAscending(valid, MAX_TREND_POINTS);
@@ -315,7 +420,7 @@ public class KasaApiClient {
 
 	private IonosphereDto parseIonosphere(JsonNode root) {
 		if (root == null || !root.path("Data").isArray()) {
-			return emptyIonosphere();
+			return null;
 		}
 		TreeMap<String, List<JsonNode>> byTime = new TreeMap<>();
 		double s4Max24 = 0.0;
@@ -331,7 +436,7 @@ public class KasaApiClient {
 			}
 		}
 		if (byTime.isEmpty()) {
-			return emptyIonosphere();
+			return null;
 		}
 		List<IonospherePointDto> pointsNewestFirst = new ArrayList<>();
 		int latestSatCount = 0;
@@ -397,10 +502,6 @@ public class KasaApiClient {
 				latestTecMax,
 				downsampleAscending(pointsNewestFirst, MAX_TREND_POINTS)
 		);
-	}
-
-	private IonosphereDto emptyIonosphere() {
-		return new IonosphereDto("", 0, 0.0, 0.0, 0.0, 0.0, 0.0, List.of());
 	}
 
 	private double averageValidTec(JsonNode row) {
