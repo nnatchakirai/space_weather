@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { MAGNETIC_POLE, earthPole, earthSpin, sunOrientation, TIME_LAPSE } from './astronomy';
 import { drawnSpots } from './sunspots';
+import { createSunTurn } from './sunTurn';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -215,7 +216,10 @@ export function ObservatoryScene({
     const sunAxis = new THREE.Group();
     sunAxis.quaternion.copy(sunOrientation(today));
     sunGroup.add(sunAxis);
-    sunAxis.add(sunMesh);
+    // what the visitor turns by dragging: the surface with its spots and loops
+    const sunSpinner = new THREE.Group();
+    sunAxis.add(sunSpinner);
+    sunSpinner.add(sunMesh);
     interactables.push(sunMesh);
 
     const coronaMat = createCoronaMaterial(SUN_RADIUS, SUN_RADIUS * CORONA_EXTENT);
@@ -223,11 +227,11 @@ export function ObservatoryScene({
     sunGroup.add(corona);
 
     const loops = createCoronalLoops();
-    sunAxis.add(loops.group);
+    sunSpinner.add(loops.group);
 
     // Sunspot markers group
     const spotGroup = new THREE.Group();
-    sunAxis.add(spotGroup);
+    sunSpinner.add(spotGroup);
 
     const rebuildSunspots = (snap: SpaceWeatherSnapshot) => {
       while (spotGroup.children.length > 0) {
@@ -466,6 +470,20 @@ export function ObservatoryScene({
     };
     window.addEventListener('pointermove', onPointerMove, { passive: true });
 
+    const grabNdc = new THREE.Vector2();
+    const sunTurn = createSunTurn(sunSpinner, {
+      active: () => !interactiveRef.current && presetRef.current === 'sun',
+      onSun: (x, y) => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        grabNdc.set(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1);
+        raycaster.setFromCamera(grabNdc, camera);
+        return raycaster.intersectObject(sunMesh, false).length > 0;
+      },
+      radiusPx: () =>
+        (renderer.domElement.clientHeight * camera.zoom * SUN_RADIUS) /
+        (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(SUN_POS)),
+    });
+
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
@@ -552,6 +570,7 @@ export function ObservatoryScene({
         ahead *= Math.exp(-dt * 2.5);
       }
       earthSpinner.rotation.y = earthSpin(sceneNow());
+      sunTurn.update(dt);
       // slower over the faster globe, or the clouds would outrun it
       cloudDrift += dt * (interactiveRef.current ? 0.0007 : 0.007);
       cloudMesh.rotation.y = earthSpinner.rotation.y + cloudDrift;
@@ -592,7 +611,8 @@ export function ObservatoryScene({
       );
 
       // Raycasting hover tooltip
-      if (pointerNdc.x >= -1 && pointerNdc.x <= 1) {
+      if (sunTurn.held) tooltipRef.current(null);
+      else if (pointerNdc.x >= -1 && pointerNdc.x <= 1) {
         raycaster.setFromCamera(pointerNdc, camera);
         // The magnetopause wraps a large part of the view, so it answers only while exploring, only when
         // nothing else is hit, and only near its silhouette, which is the part that is drawn.
@@ -707,6 +727,7 @@ export function ObservatoryScene({
       cancelAnimationFrame(rafId);
       rig.dispose();
       labels.dispose();
+      sunTurn.dispose();
       sky.dispose();
       wind.dispose();
       swarm.dispose();

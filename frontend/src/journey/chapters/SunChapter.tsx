@@ -45,6 +45,7 @@ export function SunChapter({ snapshot, lang }: ChapterProps) {
         )}
 
         <p className="micro-hint">{t.v1.sun.spotHint}</p>
+        <p className="micro-hint turn-hint">{t.v1.sun.turnHint}</p>
 
         {day1Prob && (
           <div className="prob-strip">
