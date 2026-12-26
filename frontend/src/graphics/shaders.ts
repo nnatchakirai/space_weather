@@ -378,7 +378,7 @@ export function createLoopMaterial(): THREE.ShaderMaterial {
         // against the bright disc the loops all but vanish, as in visible light; at the limb they stand clear
         float overDisc = smoothstep(0.25, 0.7, vFacing);
         float breathe = 0.55 + 0.45 * sin(uTime * 0.35 + vPhase * 6.2831853);
-        float knot = pow(0.5 + 0.5 * cos((vAlong - uTime * (0.05 + 0.08 * vPhase) - vPhase) * 6.2831853), 8.0);
+        float knot = pow(max(0.5 + 0.5 * cos((vAlong - uTime * (0.05 + 0.08 * vPhase) - vPhase) * 6.2831853), 0.0), 8.0);
         float feet = 1.0 - 0.45 * sin(vAlong * 3.14159265);
         vec3 col = mix(vec3(1.0, 0.86, 0.6), vec3(1.0, 0.62, 0.42), uStormMix);
         gl_FragColor = vec4(col, (0.08 + 0.2 * breathe * feet + 0.3 * knot) * mix(0.7, 1.0, uStormMix) * (1.0 - overDisc * 0.8));
@@ -472,7 +472,9 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
         vec3 color = mix(night, lit, day);
 
         // thin Rayleigh rim on the day side, warming through the terminator
-        float rim = pow(1.0 - max(dot(G, V), 0.0), 3.2);
+        // Rounding can take the dot product of two unit vectors past 1, and pow() of a negative number is not a number:
+        // one such pixel, which bloom spreads into a black square over the whole view.
+        float rim = pow(clamp(1.0 - dot(G, V), 0.0, 1.0), 3.2);
         vec3 sky = mix(vec3(0.3, 0.58, 1.0), vec3(1.0, 0.55, 0.4), uStormMix);
         float twilight = smoothstep(-0.2, 0.05, sun) * (1.0 - smoothstep(0.05, 0.35, sun));
         color += sky * rim * (0.05 + 0.95 * day) * 0.6;
@@ -592,7 +594,7 @@ export function createShieldMaterial(): THREE.ShaderMaterial {
       varying vec3 vViewDir;
       varying float vNose;
       void main() {
-        float f = 1.0 - abs(dot(normalize(vNormal), normalize(vViewDir)));
+        float f = max(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0);
         // a storm squeezes it close to the camera, where a hard bright outline reads as the edge of a red planet:
         // there it is a faint band, soft on both sides
         float band = pow(f, 5.0) * (1.0 - smoothstep(0.72, 1.0, f));
@@ -643,7 +645,7 @@ export function createAuroraCurtainMaterial(): THREE.ShaderMaterial {
         vec3 samplePos = vec3(cos(angle) * 2.1, sin(angle) * 2.1, uTime * (0.35 + uKp * 0.45));
         float streaks = smoothstep(0.05, 0.92, snoise(samplePos * 2.4) * 0.5 + 0.5);
         float fine = smoothstep(0.25, 0.95, snoise(samplePos * 6.0 + vec3(0.0, 0.0, -uTime * 0.6)) * 0.5 + 0.5);
-        float vFade = smoothstep(0.0, 0.1, vUv.y) * pow(1.0 - vUv.y, 1.6);
+        float vFade = smoothstep(0.0, 0.1, vUv.y) * pow(max(1.0 - vUv.y, 0.0), 1.6);
 
         vec3 low = vec3(0.2, 0.86, 0.46);
         vec3 high = mix(vec3(0.2, 0.62, 0.55), vec3(0.86, 0.2, 0.3), uStormMix);
@@ -694,7 +696,7 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       varying float vProgress;
       void main() {
         float speed = 0.28 + uKp * 0.55;
-        float pulse = pow(0.5 + 0.5 * sin((vProgress * 3.0 - uTime * speed) * 6.283185), 6.0);
+        float pulse = pow(max(0.5 + 0.5 * sin((vProgress * 3.0 - uTime * speed) * 6.283185), 0.0), 6.0);
         vec3 baseCol = mix(vec3(0.48, 0.72, 0.93), vec3(0.93, 0.40, 0.27), uStormMix);
         vec3 hotCol = mix(vec3(0.90, 0.93, 0.96), vec3(0.98, 0.84, 0.72), uStormMix);
         vec3 col = mix(baseCol, hotCol, pulse);
