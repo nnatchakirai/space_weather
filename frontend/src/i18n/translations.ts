@@ -199,6 +199,8 @@ export const translations = {
         parker: { name: '파커 탐사선', fact: '' },
       },
       orbitHint: '드래그하면 회전하고 휠로 확대합니다. 천체에 커서를 올리면 설명이 나옵니다.',
+      speedNote: (globe: number, orbit: number) =>
+        `보기 편하도록 지구 자전은 실제의 ${globe}배, 낮게 도는 위성은 ${orbit}배 속도로 보여 줍니다. 그래서 위성이 지구 자전에 비해 실제보다 느려 보입니다.`,
       cameraPresets: {
         overview: '전체 조망',
         sun: '태양과 흑점',
@@ -377,6 +379,8 @@ export const translations = {
         parker: { name: 'パーカー探査機', fact: '' },
       },
       orbitHint: 'ドラッグで回転、ホイールで拡大。天体にカーソルを合わせると説明が出ます。',
+      speedNote: (globe: number, orbit: number) =>
+        `見やすいように、地球の自転は実際の${globe}倍、低い軌道の衛星は${orbit}倍の速さで表示しています。そのため衛星は、地球の自転に比べて実際より遅く見えます。`,
       cameraPresets: {
         overview: '全体俯瞰',
         sun: '太陽と黒点',

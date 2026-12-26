@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { MAGNETIC_POLE, earthPole, earthSpin, sunOrientation, TIME_LAPSE } from './astronomy';
+import { MAGNETIC_POLE, earthPole, earthSpin, sunOrientation, ORBIT_LAPSE, TIME_LAPSE } from './astronomy';
 import { drawnSpots } from './sunspots';
 import { createSunTurn } from './sunTurn';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -86,7 +86,7 @@ function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vec
 }
 
 /** Suomi NPP laps the Earth in 101 minutes; radians per second at the pace of the scene. */
-const NPP_RATE = ((Math.PI * 2) / (101.4 * 60)) * TIME_LAPSE;
+const NPP_RATE = ((Math.PI * 2) / (101.4 * 60)) * ORBIT_LAPSE;
 
 export function ObservatoryScene({
   snapshot,
@@ -563,7 +563,7 @@ export function ObservatoryScene({
       shieldMat.uniforms.uStormMix.value = isStorm ? 1 : 0;
 
       // Rotations
-      // The story shows the real time of day. Exploring runs the globe as fast as its satellites; going back
+      // The story shows the real time of day. Exploring speeds the globe up; going back
       // to the story turns it the short way to the present.
       if (interactiveRef.current) ahead = (ahead + dt * (TIME_LAPSE - 1)) % 86400;
       else {

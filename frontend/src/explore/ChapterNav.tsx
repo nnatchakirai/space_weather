@@ -2,6 +2,7 @@ import { Activity, Eye, MapPin, Satellite, Sun, Wind } from 'lucide-react';
 import { translations } from '../i18n/translations';
 import type { Lang } from '../types/spaceWeather';
 import type { CameraPreset } from '../scene/ObservatoryScene';
+import { ORBIT_LAPSE, TIME_LAPSE } from '../scene/astronomy';
 
 const PRESET_LIST: { id: CameraPreset; icon: typeof Eye }[] = [
   { id: 'overview', icon: Eye },
@@ -36,7 +37,10 @@ export function ChapterNav({ lang, preset, onSelect }: ChapterNavProps) {
           <span>{t.v2.cameraPresets[id]}</span>
         </button>
       ))}
-      <div className="cam-dock__hint">{t.v2.orbitHint}</div>
+      <div className="cam-dock__hint">
+        <p>{t.v2.orbitHint}</p>
+        <p>{t.v2.speedNote(TIME_LAPSE, ORBIT_LAPSE)}</p>
+      </div>
     </aside>
   );
 }

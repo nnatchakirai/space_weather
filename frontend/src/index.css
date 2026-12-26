@@ -301,6 +301,8 @@ a:hover { text-decoration-color: var(--color-accent); }
 .cam-btn.is-active { background: var(--color-rule); color: var(--color-ink); box-shadow: inset 2px 0 0 var(--color-accent); }
 .is-storm .cam-btn.is-active { box-shadow: inset 2px 0 0 var(--color-level-severe); }
 .cam-dock__hint { padding: var(--space-md); font-size: var(--text-sm); line-height: 1.5; color: var(--color-muted); }
+.cam-dock__hint p { margin: 0; }
+.cam-dock__hint p + p { margin-top: var(--space-sm); }
 
 .inspector { grid-area: inspector; background: var(--sky-panel); backdrop-filter: blur(6px); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .inspector.is-open { width: 20rem; }
