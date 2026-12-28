@@ -5,6 +5,11 @@
 
 [![CI](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml/badge.svg)](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml)
 
+**▶ [space-weather-delta.vercel.app](https://space-weather-delta.vercel.app)**
+
+インストール不要で、ブラウザからすぐに見られます。しばらくアクセスがないとサーバーが休止するため、最初のデータ表示に1分ほどかかることがあります。3D表示はパソコンの画面でご覧ください。<br>
+설치 없이 브라우저에서 바로 볼 수 있습니다. 한동안 접속이 없으면 서버가 잠들어, 처음에는 자료가 나오기까지 1분쯤 걸릴 수 있습니다. 3D 화면은 컴퓨터에서 볼 수 있습니다.
+
 | 項目 / 항목 | 内容 / 내용 |
 | --- | --- |
 | 種別 / 유형 | 個人プロジェクト / 개인 프로젝트 |
