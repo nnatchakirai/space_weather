@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   application:
@@ -18,7 +18,7 @@ spring:
     open-in-view: false
   h2:
     console:
-      enabled: true
+      enabled: false
       path: /h2-console
 
 parker:
