@@ -58,6 +58,40 @@ class FeedTest {
 	}
 
 	@Test
+	void retriesSoonAfterAFailureThenFallsBackToFiveMinutes() {
+		AtomicInteger calls = new AtomicInteger();
+		Feed<String> feed = new Feed<>("t", Duration.ofHours(1), () -> {
+			calls.incrementAndGet();
+			return null;
+		}, (v, at) -> null);
+		Instant now = T0;
+		assertFalse(feed.isRetryDue(now));
+		feed.refresh(now, false, Runnable::run);
+		for (Duration wait : Feed.RETRY_DELAYS) {
+			assertFalse(feed.isRetryDue(now.plus(wait).minusSeconds(1)));
+			now = now.plus(wait).plusSeconds(1);
+			assertTrue(feed.isRetryDue(now));
+			feed.refresh(now, false, Runnable::run);
+		}
+		assertEquals(1 + Feed.RETRY_DELAYS.size(), calls.get());
+		assertEquals(now.plus(Feed.MIN_INTERVAL), feed.due());
+		assertFalse(feed.isRetryDue(now.plus(Feed.MIN_INTERVAL)));
+	}
+
+	@Test
+	void stopsRetryingOnceItAnswers() {
+		AtomicReference<String> next = new AtomicReference<>();
+		Feed<String> feed = new Feed<>("t", Duration.ofHours(1), next::get, (v, at) -> null);
+		feed.refresh(T0, false, Runnable::run);
+		next.set("good");
+		Instant retry = T0.plusSeconds(6);
+		feed.refresh(retry, false, Runnable::run);
+		assertEquals("good", feed.value(retry));
+		assertFalse(feed.isRetryDue(retry.plusSeconds(60)));
+		assertEquals(retry.plus(Feed.MIN_INTERVAL), feed.due());
+	}
+
+	@Test
 	void joinsAFetchThatIsStillRunning() {
 		List<Runnable> started = new ArrayList<>();
 		Feed<String> feed = new Feed<>("t", Duration.ofHours(1), () -> "late", (v, at) -> null);

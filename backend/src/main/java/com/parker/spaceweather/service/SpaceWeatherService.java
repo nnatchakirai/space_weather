@@ -86,6 +86,12 @@ public class SpaceWeatherService {
 		}
 	}
 
+	/** Looks every second for failed feeds whose wait is over; it asks nothing while all is well. */
+	@Scheduled(fixedDelay = 1000)
+	public void retryFailedFeeds() {
+		kasaApiClient.retryFailed(this::publish);
+	}
+
 	public SpaceWeatherSnapshotDto getSnapshot(String mode) {
 		if ("storm".equalsIgnoreCase(mode)) {
 			return buildStormScenario();
