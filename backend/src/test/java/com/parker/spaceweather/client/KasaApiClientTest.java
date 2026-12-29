@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPOutputStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -173,5 +174,27 @@ class KasaApiClientTest {
 		assertEquals("PARTIAL", snapshot.sourceStatus());
 		assertEquals(594.8, snapshot.solarWind().bulkSpeed());
 		assertFalse(snapshot.solarWind().trend().isEmpty());
+	}
+
+	@Test
+	void retriesOnlyTheFailedFeedAfterAShortWait() throws Exception {
+		String good = bodies.put("/api/ace/sw", "{\"Error\":true}");
+		KasaApiClient client = client(5000);
+		all(client.refresh(false)).get(5, TimeUnit.SECONDS);
+		assertEquals("PARTIAL", client.snapshot().sourceStatus());
+		bodies.put("/api/ace/sw", good);
+
+		AtomicInteger arrivals = new AtomicInteger();
+		client.retryFailed(arrivals::incrementAndGet);
+		assertEquals("PARTIAL", client.snapshot().sourceStatus());
+
+		long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+		while (arrivals.get() == 0 && System.nanoTime() < giveUp) {
+			Thread.sleep(200);
+			client.retryFailed(arrivals::incrementAndGet);
+		}
+		assertEquals(1, arrivals.get());
+		assertEquals("LIVE", client.snapshot().sourceStatus());
+		assertEquals(594.8, client.snapshot().solarWind().bulkSpeed());
 	}
 }

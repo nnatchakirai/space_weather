@@ -155,6 +155,20 @@ public class KasaApiClient {
 		return feeds.stream().map(feed -> feed.refresh(now, force, virtualExecutor)).toList();
 	}
 
+	/** Asks again only the feeds that just failed and have waited long enough. {@code onArrived} runs for each that now answers. */
+	public void retryFailed(Runnable onArrived) {
+		Instant now = Instant.now();
+		for (Feed<?> feed : feeds) {
+			if (feed.isRetryDue(now)) {
+				feed.refresh(now, false, virtualExecutor).thenRunAsync(() -> {
+					if (feed.isOk()) {
+						onArrived.run();
+					}
+				}, virtualExecutor);
+			}
+		}
+	}
+
 	/** Puts together the newest value of each feed. */
 	public SpaceWeatherSnapshotDto snapshot() {
 		Instant now = Instant.now();
