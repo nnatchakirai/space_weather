@@ -1,41 +1,45 @@
+<div align="center">
+
+**한국어** | [日本語](README.ja.md)
+
+<h1>유진 파커를 기리며</h1>
+
+**Eugene N. Parker, 1927–2022**
+
+1958년, 그는 태양에서 바람이 불어온다고 예측했습니다.<br>
+이 프로젝트의 이름은 그에게서 빌려 왔습니다.
+
+</div>
+
+---
+
 # PARKER
 
-**太陽から地球までを、スクロールと3Dで楽しめる宇宙天気Webアプリ**<br>
-태양에서 지구까지 스크롤과 3D로 즐길 수 있는 우주날씨 웹 앱
+**태양에서 지구까지 스크롤과 3D로 즐길 수 있는 우주날씨 웹 앱**
 
 [![CI](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml/badge.svg)](https://github.com/nnatchakirai/space_weather/actions/workflows/ci.yml)
 
 **▶ [space-weather-delta.vercel.app](https://space-weather-delta.vercel.app)**
 
-インストール不要で、ブラウザからすぐに見られます。しばらくアクセスがないとサーバーが休止するため、最初のデータ表示に1分ほどかかることがあります。3D表示はパソコンの画面でご覧ください。<br>
 설치 없이 브라우저에서 바로 볼 수 있습니다. 한동안 접속이 없으면 서버가 잠들어, 처음에는 자료가 나오기까지 1분쯤 걸릴 수 있습니다. 3D 화면은 컴퓨터에서 볼 수 있습니다.
 
-| 項目 / 항목 | 内容 / 내용 |
+| 항목 | 내용 |
 | --- | --- |
-| 種別 / 유형 | 個人プロジェクト / 개인 프로젝트 |
-| 対象データ / 데이터 | 韓国宇宙航空庁（KASA）宇宙環境センター Open API・NOAA SWPC IMF API |
-| 言語 / 언어 | 日本語 / 한국어 切り替え対応（画面右上で変更） / 일본어·한국어 전환 지원 |
-| APIキー / API 키 | 不要（すぐローカルで動かせます） / 불필요 (바로 로컬 실행 가능) |
+| 유형 | 개인 프로젝트 |
+| 데이터 | 우주항공청(KASA) 우주환경센터 Open API, NOAA SWPC IMF API |
+| 언어 | 일본어·한국어 전환 지원 (화면 오른쪽 위에서 변경) |
+| API 키 | 불필요 (바로 로컬 실행 가능) |
 
-<!-- デモスクリーンショットやGIFを追加したい場合は、docs/images/ に置いて下のコメントを外してください
-![PARKER 画面例](docs/images/preview.png)
+<!-- 데모 스크린샷이나 GIF를 추가하려면 docs/images/ 에 넣고 아래 주석을 해제하세요
+![PARKER 화면 예시](docs/images/preview.png)
 -->
 
-詳しい使い方は [ユーザーマニュアル（韓国語）](docs/USER_MANUAL.md) を見てください。<br>
 자세한 사용법은 [사용자 매뉴얼](docs/USER_MANUAL.md)을 확인해 주세요.
 
 ---
 
-## 1. 作った理由 / 제작 배경
+## 1. 제작 배경
 
-**日本語**<br>
-私は前から「宇宙」が好きでした。KASAやNOAAが今の宇宙天気をデータで公開していることを知りましたが、数字と表だけではイメージしにくいと感じました。<br>
-そこで、**むずかしい宇宙のデータを、見てすぐにわかる画面にしたい**と思って作りました。
-
-このプロジェクトでは、むずかしい技術を見せることより、**「どうすれば見ている人が途中で飽きずに楽しめるか」**を一番大切にしています。<br>
-また、大学生ひとりでも**AIを相談相手・パートナーとして使えば、自分の好きなテーマをちゃんと動くアプリにできる**ことを試した挑戦でもあります。
-
-**한국어**<br>
 평소 ‘우주’를 좋아했습니다. KASA와 NOAA가 실시간 우주날씨 데이터를 공개하고 있다는 걸 알게 되었지만, 숫자와 표만으로는 잘 와닿지 않았습니다.<br>
 그래서 **어려운 우주 데이터를 눈으로 보고 바로 이해할 수 있는 화면**으로 만들고 싶었습니다.
 
@@ -44,103 +48,96 @@
 
 ---
 
-## 2. 楽しく見るための工夫 / 흥미를 잃지 않게 고민한 점
+## 2. 흥미를 잃지 않게 고민한 점
 
-- **ストーリーのあるスクロール画面（ジャーニー）**<br>
-  ただデータを並べるのではなく、太陽 → 太陽風 → 地球（済州・利川） → 私たちの生活への影響、と順番に旅をするように見られます。<br>
-  *단순히 숫자를 나열하지 않고, 태양 → 태양풍 → 지구(제주·이천) → 지상 영향 순서로 여행하듯 스크롤하며 볼 수 있습니다.*
-- **自分で動かせる3Dモード（探索モード）**<br>
-  `/explore` では3Dの地球や太陽をマウスで回したり、大きくしたりして自由に調べられます。<br>
-  *`/explore`에서는 3D 지구와 태양을 마우스로 돌리고 확대하며 직접 살펴볼 수 있습니다.*
-- **G4磁気嵐シミュレーション**<br>
-  普段の宇宙天気は静かなことが多いので、ボタンひとつで「もし大きな磁気嵐が来たらどうなるか」を比べられるようにしました。<br>
-  *평소 우주날씨는 조용한 날이 많아, 버튼 한 번으로 “큰 지자기 폭풍이 오면 어떻게 보일까”를 바로 비교할 수 있게 했습니다.*
-- **小さな発見：隠れたイースターエッグ（秘密のしかけ）**<br>
-  ただのデータアプリで終わらないように、こっそり**隠れたイースターエッグ**を入れました。<br>
-  ヒント：探索モードで地球をぐっと拡大してみてください。さらに、冬の間だけ現れる特別なものもあります。<br>
-  *단순한 데이터 앱으로 끝나지 않도록, 일부러 **숨겨진 이스터에그**를 넣어 두었습니다. 힌트: 탐색 모드에서 지구를 바짝 확대해 보세요. 겨울철에만 나타나는 특별한 모습도 있습니다.*
-- **日本語 / 韓国語をすぐに切り替え**<br>
-  画面のボタンを押すだけで、すべての文字を日本語と韓国語で切り替えられます。<br>
-  *상단 버튼 한 번으로 화면의 모든 문구를 일본어와 한국어로 바로 바꿀 수 있습니다.*
-- **スマホや弱いPCでも見やすい工夫**<br>
-  画面がせまい時（780px以下）や、アニメーションを減らす設定の時は、重い3Dのかわりに軽い2Dの地球を見せます。<br>
-  *화면이 좁거나(780px 이하) 동작 줄이기 설정을 켠 환경에서는 무거운 3D 대신 가벼운 2D 지구본으로 자동 전환됩니다.*
+- **이야기가 있는 스크롤 화면 (여정)**<br>
+  단순히 숫자를 나열하지 않고, 태양 → 태양풍 → 지구(제주·이천) → 지상 영향 순서로 여행하듯 스크롤하며 볼 수 있습니다.
+- **직접 움직이는 3D 모드 (직접 탐색)**<br>
+  `/explore`에서는 3D 지구와 태양을 마우스로 돌리고 확대하며 직접 살펴볼 수 있습니다.
+- **G4 지자기 폭풍 시뮬레이션**<br>
+  평소 우주날씨는 조용한 날이 많아, 버튼 한 번으로 “큰 지자기 폭풍이 오면 어떻게 보일까”를 바로 비교할 수 있게 했습니다.
+- **작은 발견: 숨겨진 이스터에그**<br>
+  단순한 데이터 앱으로 끝나지 않도록, 일부러 **숨겨진 이스터에그**를 넣어 두었습니다.<br>
+  힌트: 탐색 모드에서 지구를 바짝 확대해 보세요. 겨울철에만 나타나는 특별한 모습도 있습니다.
+- **일본어 / 한국어 바로 전환**<br>
+  상단 버튼 한 번으로 화면의 모든 문구를 일본어와 한국어로 바로 바꿀 수 있습니다.
+- **스마트폰이나 사양이 낮은 PC에서도 보기 쉽게**<br>
+  화면이 좁거나(780px 이하) 동작 줄이기 설정을 켠 환경에서는 무거운 3D 대신 가벼운 2D 지구본으로 자동 전환됩니다.
 
 ---
 
-## 3. 仕組みの図 / 시스템 구성도
+## 3. 시스템 구성도
 
 ```mermaid
 flowchart LR
-    KASA["KASA Open API (8種類)"] --> BE["Spring Boot Backend<br/>(並列でデータ取得・整理)"]
+    KASA["KASA Open API (8종)"] --> BE["Spring Boot Backend<br/>(병렬 수집·정리)"]
     NOAA["NOAA SWPC IMF API"] --> BE
-    BE --> H2["H2 Database<br/>(記録を保存)"]
+    BE --> H2["H2 Database<br/>(기록 저장)"]
     BE -- "SSE / REST API" --> FE["React + Three.js Frontend"]
-    FE --> J["ジャーニー画面 (/)"]
-    FE --> E["探索モード (/explore)"]
+    FE --> J["여정 화면 (/)"]
+    FE --> E["직접 탐색 (/explore)"]
 ```
 
 ---
 
-## 4. 主なURL・API / 주요 URL·API
+## 4. 주요 URL·API
 
-- **ジャーニー（最初の画面） / 여정 (기본 화면)**: `http://localhost:5173/`（`/#sun`, `/#wind`, `/#earth`, `/#jeju`, `/#impact`）
-- **探索モード（3D操作） / 직접 탐색 (3D 자유 조작)**: `http://localhost:5173/explore`
-  - 前のURL `/v1`・`/v2` は自動で移動します。 / *이전 비교용 주소 `/v1`, `/v2`는 자동으로 이동합니다.*
-- **バックエンドAPI / 백엔드 API**: `http://localhost:8080/api/space-weather/live`
-  - 磁気嵐シミュレーション / 폭풍 시뮬레이션: `GET /api/space-weather/live?mode=storm`
-  - 保存した記録 / SQL 스냅샷 이력: `GET /api/space-weather/history`
-  - 今すぐ更新 / 수동 즉시 갱신: `POST /api/space-weather/refresh`
-  - リアルタイム更新 / SSE 실시간 스트림: `GET /api/space-weather/stream`
+- **여정 (기본 화면)**: `http://localhost:5173/` (`/#sun`, `/#wind`, `/#earth`, `/#jeju`, `/#impact`)
+- **직접 탐색 (3D 자유 조작)**: `http://localhost:5173/explore`
+  - 이전 비교용 주소 `/v1`, `/v2`는 자동으로 이동합니다.
+- **백엔드 API**: `http://localhost:8080/api/space-weather/live`
+  - 폭풍 시뮬레이션: `GET /api/space-weather/live?mode=storm`
+  - 저장된 스냅샷 이력: `GET /api/space-weather/history`
+  - 수동 즉시 갱신: `POST /api/space-weather/refresh`
+  - SSE 실시간 스트림: `GET /api/space-weather/stream`
 
 ---
 
-## 5. 使った技術（役割ごと） / 기술 구성 (역할 중심)
+## 5. 기술 구성 (역할 중심)
 
-| パート / 파트 | 使った技術 / 사용 기술 | どんなことに使ったか / 역할 |
+| 파트 | 사용 기술 | 역할 |
 | --- | --- | --- |
-| Backend | Java 21 (Virtual Threads), Spring Boot 3.5.16, `CompletableFuture`, `HttpClient` | 9つのAPIから同時にデータを集めて、1つエラーが出ても画面全体が止まらないようにしました。異常な値（`-99999.0`）も取り除きます。<br>*9개 API를 병렬 수집해 일부 오류에도 화면이 멈추지 않게 하고, 결측치(`-99999.0`)와 대용량 데이터를 정리합니다.* |
-| DB / 配信 | H2 Database (`/h2-console`), Server-Sent Events (`SseEmitter`) | 集めたデータをデータベースに保存し、新しいデータが来たら画面へ自動で送ります。<br>*수집 시점별 요약 데이터를 H2에 저장하고, 갱신 시 브라우저로 바로 보냅니다.* |
-| Frontend | React 19, TypeScript, Vite 6 | 画面づくりと日本語・韓国語の切り替え。<br>*화면 구성과 한·일 언어 전환.* |
-| 3D / 動き | Three.js (`OrbitControls`, `EffectComposer`, `UnrealBloomPass`), GLSL, `simplex-noise`, GSAP (`ScrollTrigger`), Lenis | 太陽・地球・オーロラ・太陽風を3Dで動かして、スクロールに合わせてカメラがなめらかに動きます。<br>*태양·지구·오로라·태양풍 3D 표현과 스크롤 연동 카메라 이동.* |
-| 2D / 地図 | `d3-geo`, `topojson-client`, `world-atlas`, `d3-shape` | グラフの表示と、3Dを使わない時の2D地球。<br>*그래프 및 3D 대신 쓰는 2D 지구본 렌더링.* |
+| Backend | Java 21 (Virtual Threads), Spring Boot 3.5.16, `CompletableFuture`, `HttpClient` | 9개 API를 병렬 수집해 일부 오류에도 화면이 멈추지 않게 하고, 결측치(`-99999.0`)와 대용량 데이터를 정리합니다. |
+| DB / 전송 | H2 Database (`/h2-console`), Server-Sent Events (`SseEmitter`) | 수집 시점별 요약 데이터를 H2에 저장하고, 갱신 시 브라우저로 바로 보냅니다. |
+| Frontend | React 19, TypeScript, Vite 6 | 화면 구성과 한·일 언어 전환. |
+| 3D / 움직임 | Three.js (`OrbitControls`, `EffectComposer`, `UnrealBloomPass`), GLSL, `simplex-noise`, GSAP (`ScrollTrigger`), Lenis | 태양·지구·오로라·태양풍 3D 표현과 스크롤 연동 카메라 이동. |
+| 2D / 지도 | `d3-geo`, `topojson-client`, `world-atlas`, `d3-shape` | 그래프 및 3D 대신 쓰는 2D 지구본 렌더링. |
 
 ---
 
-## 6. フォルダ構成（`frontend/src`） / 프론트엔드 폴더 구조
+## 6. 프론트엔드 폴더 구조 (`frontend/src`)
 
-| フォルダ / 폴더 | 役割 / 역할 |
+| 폴더 | 역할 |
 | --- | --- |
-| `journey/` | スクロールで見るジャーニー画面（`chapters/` と `useChapterSync`） / *스크롤 여정 화면* |
-| `explore/` | 3Dシーンを自由に動かす探索画面 / *3D 자유 탐색 화면* |
-| `scene/` | 3Dシーン（サイズ `scale.ts`、カメラ `cameraRig.ts`、衛星、2D用 `JourneyCanvas.tsx`） / *3D 장면과 2D 캔버스* |
-| `graphics/` | シェーダー、星と天の川（`sky.ts`）、画像・モデル読み込み、地図データ / *셰이더·별·에셋·지도* |
-| `components/` | 共通の上のバー、グラフ、予報、影響エリア、下のデータバー / *공통 UI 컴포넌트* |
-| `i18n/` | 日本語・韓国語のテキストと韓国時間（KST）の表示 / *한·일 문구와 한국 시간 표시* |
-| `tokens.css` | 色・文字サイズ・余白のルール / *디자인 변수* |
+| `journey/` | 스크롤 여정 화면 (`chapters/`와 `useChapterSync`) |
+| `explore/` | 3D 자유 탐색 화면 |
+| `scene/` | 3D 장면 (크기 `scale.ts`, 카메라 `cameraRig.ts`, 위성, 2D용 `JourneyCanvas.tsx`) |
+| `graphics/` | 셰이더, 별과 은하수(`sky.ts`), 이미지·모델 불러오기, 지도 데이터 |
+| `components/` | 공통 상단 바, 그래프, 예보, 영향 영역, 하단 데이터 바 |
+| `i18n/` | 한·일 문구와 한국 시간(KST) 표시 |
+| `tokens.css` | 색·글자 크기·여백 디자인 변수 |
 
-※ 画面の時間はすべて韓国時間（KST）で表示します。（バックエンドはUTCで返します。）  
-※ 画像と3Dモデルの出典・ライセンスは `frontend/public/space/CREDITS.md` に書いています。
+※ 화면의 시간은 모두 한국 시간(KST)으로 표시합니다. (백엔드는 UTC로 응답합니다.)<br>
+※ 이미지와 3D 모델의 출처·라이선스는 `frontend/public/space/CREDITS.md`에 적혀 있습니다.
 
 ---
 
-## 7. 動かし方 / 실행 방법
+## 7. 실행 방법
 
-APIキーの設定は不要です。そのまま動かせます。<br>
 API 키 설정 없이 바로 실행할 수 있습니다.
 
-### Backend（ポート `8080`）
+### Backend (포트 `8080`)
 ```bash
 cd backend
 ./gradlew bootRun
 ```
-テスト / 테스트:
+테스트:
 ```bash
 cd backend
 ./gradlew test
 ```
 
-### Frontend（ポート `5173`）
+### Frontend (포트 `5173`)
 ```bash
 cd frontend
 npm install
@@ -149,17 +146,17 @@ npm run dev
 
 ---
 
-## 8. 開発の進め方（Git & CI） / 개발 워크플로우
+## 8. 개발 워크플로우 (Git & CI)
 
-- **ブランチ / 브랜치**: `main` はいつも動く状態にして、`feat/*`・`fix/*`・`chore/*` ブランチからPRでマージしています。
-- **コミット / 커밋**: `feat`, `fix`, `chore`, `refactor`, `test`, `docs` を使ってわかりやすく書いています。
-- **自動テスト / CI**: GitHub Actions で、`main` へのpushやPRのときにバックエンド（`./gradlew test`, Java 21）とフロントエンド（`npm ci && npm run build`, Node 22）を自動でチェックします。
-- **PRテンプレート / PR 템플릿**: `.github/PULL_REQUEST_TEMPLATE.md` で変更内容や確認したことをまとめています。
+- **브랜치**: `main`은 항상 동작하는 상태로 두고, `feat/*`·`fix/*`·`chore/*` 브랜치에서 PR로 병합합니다.
+- **커밋**: `feat`, `fix`, `chore`, `refactor`, `test`, `docs`를 붙여 알아보기 쉽게 적습니다.
+- **자동 테스트(CI)**: GitHub Actions로 `main`에 push하거나 PR을 올릴 때 백엔드(`./gradlew test`, Java 21)와 프론트엔드(`npm ci && npm run build`, Node 22)를 자동으로 검사합니다.
+- **PR 템플릿**: `.github/PULL_REQUEST_TEMPLATE.md`로 변경 내용과 확인한 것을 정리합니다.
 
 ---
 
-## 9. データ・素材の出典 / 출처 및 크레딧
+## 9. 출처 및 크레딧
 
-- 観測データ / 관측 데이터: KASA 宇宙環境センター（`spaceweather.kasa.go.kr`）、NOAA SWPC
-- 地球・衛星・星・雲の素材 / 지구·위성·별·구름 리소스: NASA Blue Marble / Black Marble、CC BY 4.0 素材ほか（詳しくは `frontend/public/space/CREDITS.md`）
-- 3D Simplex Noise GLSL: Ashima Arts / Stefan Gustavson（MIT License）
+- 관측 데이터: KASA 우주환경센터(`spaceweather.kasa.go.kr`), NOAA SWPC
+- 지구·위성·별·구름 리소스: NASA Blue Marble / Black Marble, CC BY 4.0 소재 등 (자세한 내용은 `frontend/public/space/CREDITS.md`)
+- 3D Simplex Noise GLSL: Ashima Arts / Stefan Gustavson (MIT License)
