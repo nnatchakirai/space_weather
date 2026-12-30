@@ -75,8 +75,9 @@ export const translations = {
     sseLive: '실시간 스트림 연결됨',
     sseWait: '연결 대기',
     sseLiveShort: '연결됨',
-    loadingTitle: '우주환경 데이터를 수신 중입니다…',
-    loadingSub: '우주항공청(KASA) · NOAA SWPC 9개 공공 Open API 병렬 수집 중',
+    loadingLine: '우리는 모두,\n한 별의 바람 속에 살고 있습니다',
+    loadingTribute: '1958년, 유진 파커가 그 바람을 처음 예측했습니다',
+    loadingStatus: '데이터를 수신 중입니다',
     level: {
       CALM: '평온',
       WATCH: '주의',
@@ -255,8 +256,9 @@ export const translations = {
     sseLive: 'リアルタイム接続中',
     sseWait: '接続待機中',
     sseLiveShort: '接続中',
-    loadingTitle: '宇宙天気データを受信中…',
-    loadingSub: '韓国宇宙環境センター(KASA)・NOAA SWPC 9つの公開APIを並列取得中',
+    loadingLine: '私たちはみな、\nひとつの星の風の中で生きている',
+    loadingTribute: '1958年、ユージン・パーカーがその風を初めて予測しました',
+    loadingStatus: 'データを受信しています',
     level: {
       CALM: '静穏',
       WATCH: '注意',

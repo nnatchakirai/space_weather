@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { LoadingScreen } from './components/LoadingScreen';
 import { TopNav } from './components/TopNav';
 import { useSpaceWeather } from './hooks/useSpaceWeather';
-import { translations } from './i18n/translations';
 import { UnifiedJourney } from './journey/UnifiedJourney';
 import type { Lang, ViewKind } from './types/spaceWeather';
 
@@ -25,7 +25,9 @@ function readViewFromUrl(): ViewKind {
 export function App() {
   const [view, setView] = useState<ViewKind>(readViewFromUrl);
   const [lang, setLang] = useState<Lang>('ko');
-  const { mode, setMode, snapshot, loading, refreshing, sseConnected, error, refresh } = useSpaceWeather();
+  const { mode, setMode, snapshot, refreshing, sseConnected, error, refresh } = useSpaceWeather();
+  const [introDone, setIntroDone] = useState(false);
+  const finishIntro = useCallback(() => setIntroDone(true), []);
 
   useEffect(() => {
     const onPop = () => setView(readViewFromUrl());
@@ -43,8 +45,6 @@ export function App() {
     const url = next === 'explore' ? '/explore' : `/${window.location.hash}`;
     window.history.pushState(null, '', url);
   };
-
-  const t = translations[lang];
 
   return (
     <div className="app-shell">
@@ -64,13 +64,7 @@ export function App() {
         overallLevel={snapshot?.overallLevel}
       />
 
-      {loading || !snapshot ? (
-        <main id="main-content" className="loading-screen">
-          <div className="loader-bar" aria-hidden="true" />
-          <h1>{t.loadingTitle}</h1>
-          <p>{error ? `${t.loadingSub} (${error})` : t.loadingSub}</p>
-        </main>
-      ) : (
+      {snapshot && (
         <UnifiedJourney
           snapshot={snapshot}
           lang={lang}
@@ -78,6 +72,9 @@ export function App() {
           exploring={view === 'explore'}
           onExitExplore={() => handleViewChange('guide')}
         />
+      )}
+      {(!snapshot || !introDone) && (
+        <LoadingScreen ready={Boolean(snapshot)} error={error} lang={lang} onGone={finishIntro} />
       )}
     </div>
   );
