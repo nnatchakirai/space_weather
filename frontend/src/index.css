@@ -94,19 +94,33 @@ a:hover { text-decoration-color: var(--color-accent); }
 
 /* ========== LOADING ========== */
 .loading-screen {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  /* over the journey, under the nav */
+  z-index: calc(var(--z-sticky) + 1);
+  background: var(--color-paper);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: var(--space-sm);
-  max-width: var(--container);
-  margin-inline: auto;
-  padding: var(--space-2xl) var(--gutter);
+  gap: var(--space-lg);
+  padding: var(--space-2xl) max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
 }
+/* the words go first, then the dark lifts, so they never sit on top of the headline behind */
+.loading-screen > * { transition: opacity 500ms var(--ease-in-out); }
+.loading-screen.is-leaving > * { opacity: 0; }
+.loading-screen.is-leaving { opacity: 0; pointer-events: none; transition: opacity 900ms var(--ease-in-out) 400ms; }
+.loading-screen h1 { max-width: none; font-size: clamp(2rem, 5.2vw, 5rem); line-height: 1.2; white-space: pre-line; word-break: keep-all; text-wrap: balance; }
+.loading-screen:lang(ja) :is(h1, .loading-tribute) { word-break: auto-phrase; }
+.loading-tribute { font-size: var(--text-lg); color: var(--color-ink-2); word-break: keep-all; }
+.loading-status { margin-top: var(--space-md); display: flex; align-items: center; gap: var(--space-md); }
+/* the wind Parker predicted: it leaves the Sun and reaches the Earth */
 .loader-bar { width: 120px; height: 2px; background: var(--color-rule-2); overflow: hidden; }
-.loader-bar::after { content: ""; display: block; width: 100%; height: 100%; background: var(--color-accent); transform-origin: left center; animation: sweep 1.1s var(--ease-in-out) infinite; }
-.loading-screen p { color: var(--color-muted); }
+.loader-bar::after { content: ""; display: block; width: 100%; height: 100%; background: linear-gradient(90deg, var(--photosphere), var(--magnetosphere)); transform-origin: left center; animation: sweep 1.1s var(--ease-in-out) infinite; }
+.loading-status p { font-size: var(--text-sm); color: var(--color-muted); }
+@media (prefers-reduced-motion: reduce) {
+  .loader-bar::after { animation: none; }
+}
 
 /* ========== BUTTONS: a solid azure rectangle beside an outlined one ========== */
 .btn-primary,
