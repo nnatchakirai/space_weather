@@ -1,6 +1,6 @@
 import { Globe, RefreshCw, Zap } from 'lucide-react';
 import { LEVEL_COLORS, translations } from '../i18n/translations';
-import type { Lang, OverallLevel, ViewKind, ViewMode } from '../types/spaceWeather';
+import type { Lang, GeomagneticLevel, ViewKind, ViewMode } from '../types/spaceWeather';
 
 interface TopNavProps {
   view: ViewKind;
@@ -12,7 +12,7 @@ interface TopNavProps {
   sseConnected: boolean;
   refreshing: boolean;
   onRefresh: () => void;
-  overallLevel?: OverallLevel;
+  level?: GeomagneticLevel;
 }
 
 export function TopNav({
@@ -25,10 +25,10 @@ export function TopNav({
   sseConnected,
   refreshing,
   onRefresh,
-  overallLevel,
+  level,
 }: TopNavProps) {
   const t = translations[lang];
-  const levelColor = overallLevel ? LEVEL_COLORS[overallLevel] : 'var(--color-accent-2)';
+  const levelColor = level ? LEVEL_COLORS[level] : 'var(--color-accent-2)';
 
   return (
     <header className="top-nav">

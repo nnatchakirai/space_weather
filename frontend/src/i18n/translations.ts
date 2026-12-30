@@ -1,10 +1,14 @@
-import type { ImpactLevel, Lang, OverallLevel, SpaceWeatherSnapshot } from '../types/spaceWeather';
+import { isKoreaMoreActive, levelOf } from '../geomagneticLevel';
+import type { GeomagneticLevel, ImpactLevel, Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
 
-export const LEVEL_COLORS: Record<OverallLevel, string> = {
-  CALM: 'var(--color-level-calm)',
-  WATCH: 'var(--color-level-watch)',
-  WARNING: 'var(--color-level-warning)',
-  SEVERE: 'var(--color-level-severe)',
+export const LEVEL_COLORS: Record<GeomagneticLevel, string> = {
+  QUIET: 'var(--color-level-calm)',
+  ACTIVE: 'var(--color-level-watch)',
+  G1: 'var(--color-level-warning)',
+  G2: 'var(--color-level-warning)',
+  G3: 'var(--color-level-severe)',
+  G4: 'var(--color-level-severe)',
+  G5: 'var(--color-level-severe)',
 };
 
 export const IMPACT_COLORS: Record<ImpactLevel, string> = {
@@ -37,31 +41,18 @@ export function formatKstClock(raw: string): string {
   return toKst(raw)?.time ?? raw;
 }
 
+/** The numbers first, then what they mean, then Korea when it differs from the planet as a whole. */
 export function getHeroNarrative(snapshot: SpaceWeatherSnapshot, lang: Lang): string {
   const speedKmh = Math.round((snapshot.solarWind.bulkSpeed * 3600) / 10000);
   const kp = snapshot.geomagnetic.kpCurrent.toFixed(1);
+  const kk = snapshot.geomagnetic.kkCurrent.toFixed(1);
+  const meaning = translations[lang].v1.levelMeaning[levelOf(snapshot)];
   if (lang === 'ja') {
-    if (snapshot.overallLevel === 'SEVERE') {
-      return `太陽風が時速約${speedKmh}万kmで到達し、地磁気指数Kp ${kp}の極端な磁気嵐が磁気圏を圧縮しています。`;
-    }
-    if (snapshot.overallLevel === 'WARNING') {
-      return `太陽風が時速約${speedKmh}万kmまで加速しています。Kp ${kp}で衛星通信とGPSの監視が必要です。`;
-    }
-    if (snapshot.overallLevel === 'WATCH') {
-      return `太陽風は時速約${speedKmh}万kmです。Kp ${kp}で磁気圏に軽微な変動が観測されています。`;
-    }
-    return `太陽風は時速約${speedKmh}万kmで静穏に推移し、地球磁気圏はKp ${kp}で安定しています。`;
+    const korea = isKoreaMoreActive(snapshot) ? `ただし、朝鮮半島では地磁気が活発です（Kk ${kk}）。` : '';
+    return `Kp ${kp}、太陽風は時速約${speedKmh}万kmです。${meaning}${korea}`;
   }
-  if (snapshot.overallLevel === 'SEVERE') {
-    return `태양풍이 시속 약 ${speedKmh}만 km로 도달하고 있으며, Kp ${kp} 수준의 지자기 폭풍이 자기권을 강하게 압축하고 있습니다.`;
-  }
-  if (snapshot.overallLevel === 'WARNING') {
-    return `태양풍이 시속 약 ${speedKmh}만 km로 가속되었습니다. Kp ${kp} 수준으로 위성 통신과 GPS 감시가 필요합니다.`;
-  }
-  if (snapshot.overallLevel === 'WATCH') {
-    return `태양풍이 시속 약 ${speedKmh}만 km로 흐르며, Kp ${kp}의 경미한 자기권 변동이 관측되고 있습니다.`;
-  }
-  return `태양풍이 시속 약 ${speedKmh}만 km로 흐르고, 지구 자기권은 안정적입니다(Kp ${kp}).`;
+  const korea = isKoreaMoreActive(snapshot) ? ` 다만 한반도에서는 지자기가 활발합니다(Kk ${kk}).` : '';
+  return `Kp ${kp}, 태양풍은 시속 약 ${speedKmh}만 km입니다. ${meaning}${korea}`;
 }
 
 export const translations = {
@@ -79,10 +70,13 @@ export const translations = {
     loadingTribute: '1958년, 유진 파커가 그 바람을 처음 예측했습니다',
     loadingStatus: '데이터를 수신 중입니다',
     level: {
-      CALM: '평온',
-      WATCH: '주의',
-      WARNING: '경보',
-      SEVERE: '심각',
+      QUIET: '조용함',
+      ACTIVE: '약간 활발',
+      G1: '지자기 폭풍 G1',
+      G2: '지자기 폭풍 G2',
+      G3: '지자기 폭풍 G3',
+      G4: '지자기 폭풍 G4',
+      G5: '지자기 폭풍 G5',
     },
     impact: {
       LOW: '낮음',
@@ -100,12 +94,25 @@ export const translations = {
       cursorHint: '크기와 거리는 한 화면에 담기도록 줄였습니다. 실제 태양은 지구에서 1억 5천만 km 떨어져 있습니다.',
       scrollNext: '태양부터 살펴보기',
       heroTitle: {
-        CALM: '오늘 태양과 지구 사이는 평온합니다',
-        WATCH: '오늘 우주날씨는 주의 단계입니다',
-        WARNING: '오늘 우주날씨는 경보 단계입니다',
-        SEVERE: '오늘 우주날씨는 심각 단계입니다',
+        QUIET: '오늘 지구 자기장은 조용합니다',
+        ACTIVE: '지구 자기장이 조금 흔들리고 있습니다',
+        G1: '약한 지자기 폭풍이 왔습니다',
+        G2: '지자기 폭풍이 불고 있습니다',
+        G3: '강한 지자기 폭풍이 불고 있습니다',
+        G4: '매우 강한 지자기 폭풍이 불고 있습니다',
+        G5: '가장 강한 등급의 지자기 폭풍입니다',
         storm: 'G4 극심한 지자기 폭풍이 온다면',
       },
+      levelMeaning: {
+        QUIET: '지금은 지자기 폭풍이 없습니다.',
+        ACTIVE: '아직 폭풍은 아닙니다.',
+        G1: '전력망과 위성에 약한 영향이 있을 수 있습니다.',
+        G2: '고위도에서 전압이 불안정하거나 단파통신이 끊길 수 있습니다.',
+        G3: '위성항법(GPS)과 단파통신에 가끔 문제가 생길 수 있습니다.',
+        G4: '전력망, GPS, 통신에 장애가 생길 수 있습니다.',
+        G5: '넓은 지역의 전력망과 통신에 큰 문제가 생길 수 있습니다.',
+      },
+      levelBasis: 'G1~G5는 NASA·NOAA·KASA가 함께 쓰는 지자기 폭풍 등급입니다.',
       asOf: '기준',
       heroMetrics: {
         kp: '지구 자기 교란 (Kp)',
@@ -260,10 +267,13 @@ export const translations = {
     loadingTribute: '1958年、ユージン・パーカーがその風を初めて予測しました',
     loadingStatus: 'データを受信しています',
     level: {
-      CALM: '静穏',
-      WATCH: '注意',
-      WARNING: '警報',
-      SEVERE: '深刻',
+      QUIET: '静穏',
+      ACTIVE: 'やや活発',
+      G1: '磁気嵐 G1',
+      G2: '磁気嵐 G2',
+      G3: '磁気嵐 G3',
+      G4: '磁気嵐 G4',
+      G5: '磁気嵐 G5',
     },
     impact: {
       LOW: '低',
@@ -281,12 +291,25 @@ export const translations = {
       cursorHint: '大きさと距離は一画面に収まるよう縮めています。実際の太陽は地球から1億5千万km離れています。',
       scrollNext: '太陽から見ていく',
       heroTitle: {
-        CALM: '今日、太陽と地球の間は穏やかです',
-        WATCH: '今日の宇宙天気は注意レベルです',
-        WARNING: '今日の宇宙天気は警報レベルです',
-        SEVERE: '今日の宇宙天気は深刻レベルです',
+        QUIET: '今日の地球の磁場は穏やかです',
+        ACTIVE: '地球の磁場が少し乱れています',
+        G1: '弱い磁気嵐が起きています',
+        G2: '磁気嵐が起きています',
+        G3: '強い磁気嵐が起きています',
+        G4: '非常に強い磁気嵐が起きています',
+        G5: '最も強い等級の磁気嵐です',
         storm: 'G4の極端な磁気嵐が来たら',
       },
+      levelMeaning: {
+        QUIET: '今は磁気嵐は起きていません。',
+        ACTIVE: 'まだ磁気嵐ではありません。',
+        G1: '電力網や衛星に弱い影響が出ることがあります。',
+        G2: '高緯度で電圧が不安定になったり、短波通信が途切れたりすることがあります。',
+        G3: '衛星測位(GPS)や短波通信に時々問題が起きることがあります。',
+        G4: '電力網、GPS、通信に障害が起きることがあります。',
+        G5: '広い地域の電力網や通信に大きな問題が起きることがあります。',
+      },
+      levelBasis: 'G1〜G5はNASA・NOAA・KASAが共通で使う磁気嵐の等級です。',
       asOf: '時点',
       heroMetrics: {
         kp: '地球の地磁気擾乱 (Kp)',

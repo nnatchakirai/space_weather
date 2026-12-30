@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ForecastProbBars } from '../components/ForecastProbBars';
 import { KpSeries } from '../components/KpSeries';
 import { SectorImpactList } from '../components/SectorImpactList';
+import { levelOf } from '../geomagneticLevel';
 import { LEVEL_COLORS, translations } from '../i18n/translations';
 import type { Lang, SpaceWeatherSnapshot } from '../types/spaceWeather';
 
@@ -16,7 +17,8 @@ export function Inspector({ snapshot, lang }: InspectorProps) {
   const t = translations[lang];
   const [panelOpen, setPanelOpen] = useState(true);
   const isStorm = snapshot.mode === 'STORM';
-  const levelColor = LEVEL_COLORS[snapshot.overallLevel];
+  const level = levelOf(snapshot);
+  const levelColor = LEVEL_COLORS[level];
 
   return (
   <aside className={`inspector ${panelOpen ? 'is-open' : 'is-collapsed'}`}>
@@ -35,7 +37,7 @@ export function Inspector({ snapshot, lang }: InspectorProps) {
         <div className="inspector-head">
           <span>{t.v2.inspectorTitle}</span>
           <span className="level-tag" style={{ color: levelColor, borderColor: levelColor }}>
-            {t.level[snapshot.overallLevel]}
+            {t.level[level]}
           </span>
         </div>
 

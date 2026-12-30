@@ -18,6 +18,7 @@ import {
   createEarthMaterial,
   createSunPhotosphereMaterial,
 } from '../graphics/shaders';
+import { isStrongStorm } from '../geomagneticLevel';
 import { createSky } from '../graphics/sky';
 import { loadSpaceMaps } from '../graphics/spaceAssets';
 import { translations } from '../i18n/translations';
@@ -510,7 +511,7 @@ export function ObservatoryScene({
       elapsed += dt;
 
       const snap = snapshotRef.current;
-      const isStorm = snap.mode === 'STORM' || snap.overallLevel === 'SEVERE';
+      const isStorm = snap.mode === 'STORM' || isStrongStorm(snap);
       const targetStormMix = isStorm ? 1 : 0;
       stormMix += (targetStormMix - stormMix) * 0.06;
 
