@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { LoadingScreen } from './components/LoadingScreen';
 import { TopNav } from './components/TopNav';
+import { levelOf } from './geomagneticLevel';
 import { useSpaceWeather } from './hooks/useSpaceWeather';
 import { UnifiedJourney } from './journey/UnifiedJourney';
 import type { Lang, ViewKind } from './types/spaceWeather';
@@ -61,7 +62,7 @@ export function App() {
         sseConnected={sseConnected}
         refreshing={refreshing}
         onRefresh={refresh}
-        overallLevel={snapshot?.overallLevel}
+        level={snapshot ? levelOf(snapshot) : undefined}
       />
 
       {snapshot && (

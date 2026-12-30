@@ -271,7 +271,7 @@ public class SpaceWeatherService {
 				"STORM",
 				nowIso,
 				"SIMULATION",
-				"SEVERE",
+				"G4",
 				new GeomagneticDto(8.3, 7.5, 8.3, 7.5, now.format(timeFmt), kpSeries),
 				new SolarWindDto(885.0, 48.2, 415000.0, now.format(compactFmt), windTrend),
 				new InterplanetaryMagDto(now.format(isoFmt), "SOLAR1", 24.6, 5.2, -15.4, -18.4, imfTrend),

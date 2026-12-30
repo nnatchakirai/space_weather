@@ -1,10 +1,12 @@
 import { ChevronDown, Zap } from 'lucide-react';
 import { LEVEL_COLORS, formatKst, getHeroNarrative, translations } from '../../i18n/translations';
+import { levelOf } from '../../geomagneticLevel';
 import type { ChapterProps } from './types';
 
 export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterProps) {
   const t = translations[lang];
-  const levelColor = LEVEL_COLORS[snapshot.overallLevel];
+  const level = levelOf(snapshot);
+  const levelColor = LEVEL_COLORS[level];
   const isStorm = snapshot.mode === 'STORM';
   const day1Prob = snapshot.probabilities.days[0];
   const fetchedTime = formatKst(snapshot.fetchedAt);
@@ -13,7 +15,7 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
     <section id="hero" className="j-section j-hero">
       <div className="hero-core">
         <div className="hero-words">
-          <h1 className="hero-title">{isStorm ? t.v1.heroTitle.storm : t.v1.heroTitle[snapshot.overallLevel]}</h1>
+          <h1 className="hero-title">{isStorm ? t.v1.heroTitle.storm : t.v1.heroTitle[level]}</h1>
           <p className="hero-narrative" role="status">{getHeroNarrative(snapshot, lang)}</p>
         </div>
         <div className="hero-actions">
@@ -65,7 +67,7 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
           </div>
         </div>
         <div className="hero-foot">
-          <span>{t.v1.cursorHint}</span>
+          <span>{t.v1.levelBasis} {t.v1.cursorHint}</span>
           <span className="measure">{fetchedTime} {t.v1.asOf}</span>
         </div>
       </div>

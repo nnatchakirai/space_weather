@@ -221,7 +221,7 @@ public class KasaApiClient {
 			sunspots = List.of(new SunspotDto("4592", "N17W42", 17.0, -42.0, "유지(10→10)", "유지(1→1)"));
 		}
 
-		String overallLevel = computeOverallLevel(geo.kpCurrent(), geo.kkCurrent(), wind.bulkSpeed());
+		String overallLevel = geomagneticLevel(geo.kpCurrent());
 		String fetchedAt = now.truncatedTo(ChronoUnit.SECONDS).toString();
 
 		return new SpaceWeatherSnapshotDto(
@@ -546,19 +546,22 @@ public class KasaApiClient {
 		return sampled;
 	}
 
-	/** Says how things are now, so it uses measurements only. Forecast probabilities are shown on their own. */
-	static String computeOverallLevel(double kp, double kk, double speed) {
-		double maxK = Math.max(kp, kk);
-		if (maxK >= 7.0 || speed >= 750.0) {
-			return "SEVERE";
+	/**
+	 * The official KASA and NOAA storm grades G1 to G5, by the measured Kp. Below them, Kp 4 is "a little active", as NICT names it.
+	 * Kp comes in thirds and counts as the nearest whole number (4.67 is "5-", so G1); only 9- (8.67) stays in G4.
+	 */
+	static String geomagneticLevel(double kp) {
+		if (kp >= 9.0) {
+			return "G5";
 		}
-		if (maxK >= 5.0 || speed >= 600.0) {
-			return "WARNING";
-		}
-		if (maxK >= 4.0 || speed >= 500.0) {
-			return "WATCH";
-		}
-		return "CALM";
+		return switch ((int) Math.round(kp)) {
+			case 9, 8 -> "G4";
+			case 7 -> "G3";
+			case 6 -> "G2";
+			case 5 -> "G1";
+			case 4 -> "ACTIVE";
+			default -> "QUIET";
+		};
 	}
 
 	private String cleanSummary(String raw) {

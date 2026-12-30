@@ -120,7 +120,7 @@ class KasaApiClientTest {
 		all(client.refresh(false)).get(5, TimeUnit.SECONDS);
 		SpaceWeatherSnapshotDto snapshot = client.snapshot();
 		assertEquals("LIVE", snapshot.sourceStatus());
-		assertEquals("WARNING", snapshot.overallLevel());
+		assertEquals("G2", snapshot.overallLevel());
 		assertEquals(594.8, snapshot.solarWind().bulkSpeed());
 		assertEquals(-2.17, snapshot.interplanetaryMag().bz());
 		assertEquals(49165.5, snapshot.jejuMagnetism().totalF());

@@ -54,32 +54,32 @@ class SpaceWeatherControllerTest {
 
 	@Test
 	void liveEndpointReturnsSnapshot() throws Exception {
-		when(spaceWeatherService.getSnapshot("live")).thenReturn(sample("LIVE", "CALM", 3.0));
+		when(spaceWeatherService.getSnapshot("live")).thenReturn(sample("LIVE", "QUIET", 3.0));
 		mockMvc.perform(get("/api/space-weather/live"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.mode").value("LIVE"))
-				.andExpect(jsonPath("$.overallLevel").value("CALM"))
+				.andExpect(jsonPath("$.overallLevel").value("QUIET"))
 				.andExpect(jsonPath("$.geomagnetic.kpCurrent").value(3.0));
 	}
 
 	@Test
-	void stormEndpointReturnsSevereScenario() throws Exception {
-		when(spaceWeatherService.getSnapshot("storm")).thenReturn(sample("STORM", "SEVERE", 8.3));
+	void stormEndpointReturnsStormScenario() throws Exception {
+		when(spaceWeatherService.getSnapshot("storm")).thenReturn(sample("STORM", "G4", 8.3));
 		mockMvc.perform(get("/api/space-weather/live").param("mode", "storm"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.mode").value("STORM"))
-				.andExpect(jsonPath("$.overallLevel").value("SEVERE"))
+				.andExpect(jsonPath("$.overallLevel").value("G4"))
 				.andExpect(jsonPath("$.geomagnetic.kpCurrent").value(8.3));
 	}
 
 	@Test
 	void historyEndpointReturnsList() throws Exception {
 		WeatherSnapshotEntity entity = new WeatherSnapshotEntity(
-				Instant.now(), 3.0, 2.0, 380.2, 12.2, 49196.9, 30, "CALM", "LIVE");
+				Instant.now(), 3.0, 2.0, 380.2, 12.2, 49196.9, 30, "QUIET", "LIVE");
 		when(spaceWeatherService.getRecentHistory()).thenReturn(List.of(entity));
 		mockMvc.perform(get("/api/space-weather/history"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].overallLevel").value("CALM"))
+				.andExpect(jsonPath("$[0].overallLevel").value("QUIET"))
 				.andExpect(jsonPath("$[0].g1ProbDay1").value(30));
 	}
 }

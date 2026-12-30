@@ -2,7 +2,7 @@ export type ViewMode = 'live' | 'storm';
 export type Lang = 'ko' | 'ja';
 /** guide: the scroll journey drives the camera; explore: the visitor flies the 3D scene freely */
 export type ViewKind = 'guide' | 'explore';
-export type OverallLevel = 'CALM' | 'WATCH' | 'WARNING' | 'SEVERE';
+export type GeomagneticLevel = 'QUIET' | 'ACTIVE' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5';
 export type ImpactLevel = 'LOW' | 'MODERATE' | 'HIGH';
 
 export interface KpPoint {
@@ -127,7 +127,6 @@ export interface SpaceWeatherSnapshot {
   mode: 'LIVE' | 'STORM';
   fetchedAt: string;
   sourceStatus: 'LIVE' | 'PARTIAL' | 'FALLBACK' | 'SIMULATION';
-  overallLevel: OverallLevel;
   geomagnetic: Geomagnetic;
   solarWind: SolarWind;
   interplanetaryMag: InterplanetaryMag;

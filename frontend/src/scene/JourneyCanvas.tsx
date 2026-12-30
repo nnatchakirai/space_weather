@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { geoDistance, geoOrthographic, geoPath } from 'd3-geo';
 import { createNoise3D } from 'simplex-noise';
+import { isStrongStorm } from '../geomagneticLevel';
 import { getWorldGeoData } from '../graphics/worldGeo';
 import * as THREE from 'three';
 import type { Lang, SpaceWeatherSnapshot, Sunspot } from '../types/spaceWeather';
@@ -150,7 +151,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       smoothProgressRef.current = lerp(smoothProgressRef.current, progressRef.current, 0.09);
       const p = smoothProgressRef.current;
       const snap = snapshotRef.current;
-      const isStorm = snap.mode === 'STORM' || snap.overallLevel === 'SEVERE';
+      const isStorm = snap.mode === 'STORM' || isStrongStorm(snap);
 
       const kpNorm = clamp01(snap.geomagnetic.kpCurrent / 9);
       const speedNorm = clamp01((snap.solarWind.bulkSpeed - 250) / 700);
