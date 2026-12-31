@@ -164,7 +164,8 @@ export function ObservatoryScene({
       const [onLeft, onRight] = [column('left'), column('right')];
       return onLeft?.width && onRight?.width ? { left: onLeft.right, right: onRight.left } : null;
     };
-    const rig = createCameraRig(camera, controls, sceneNow, textEdges);
+    const cameraNow = () => (interactiveRef.current ? sceneNow() : new Date());
+    const rig = createCameraRig(camera, controls, cameraNow, textEdges);
     rig.resize(width, height);
     rig.cut('overview');
 
@@ -565,9 +566,10 @@ export function ObservatoryScene({
       shieldMat.uniforms.uStormMix.value = isStorm ? 1 : 0;
 
       // 회전
-      // 이야기에서는 실제 시각을 보여 준다. 탐색할 때는 지구본이 빨리 돌고,
-      // 이야기로 돌아가면 가까운 쪽으로 돌아 현재로 온다.
-      if (interactiveRef.current) ahead = (ahead + dt * (TIME_LAPSE - 1)) % 86400;
+      // 지구 단계와 탐색에서는 지구본이 빨리 돌고, 이야기의 다른 단계에서는 실제 시각을 보여 준다.
+      // 실제 시각으로 돌아갈 때는 가까운 쪽으로 돈다.
+      const turning = interactiveRef.current || presetRef.current === 'earth';
+      if (turning) ahead = (ahead + dt * (TIME_LAPSE - 1)) % 86400;
       else {
         if (ahead > 43200) ahead -= 86400;
         ahead *= Math.exp(-dt * 2.5);
