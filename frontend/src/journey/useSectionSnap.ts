@@ -1,25 +1,25 @@
 import { type RefObject, useEffect } from 'react';
 import type Lenis from 'lenis';
 
-/** How much of the screen the next section must already fill before the page finishes the move for the visitor. */
+/** 다음 섹션이 화면을 이만큼 채우고 있어야 페이지가 나머지 이동을 대신 마무리한다. */
 export const SNAP_THRESHOLD = 0.8;
 /**
- * The scene follows the same line: a chapter becomes the current one once it covers the threshold,
- * measured from the top of the screen, so the camera and the text always move together.
+ * 장면도 같은 기준을 따른다. 화면 위쪽에서 재어 기준 이상을 덮은 단계가 현재 단계가 되므로,
+ * 카메라와 글이 항상 함께 움직인다.
  */
 export const CHAPTER_LINE = `${Math.round((1 - SNAP_THRESHOLD) * 100)}%`;
-/** The scroll is "stopped" after this long with no scroll, wheel or touch input. */
+/** 스크롤, 휠, 터치 입력이 이 시간 동안 없으면 스크롤이 "멈춘" 것으로 본다. */
 const SETTLE_MS = 140;
 const SNAP_DURATION = 1.15;
-/** Slow to leave, slow to land: the page settles into the chapter instead of snapping to it. */
+/** 천천히 떠나 천천히 닿는다. 페이지가 단계에 딱 붙지 않고 부드럽게 자리 잡는다. */
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
- * When the visitor stops scrolling with the next chapter already covering 80% or more of the screen,
- * glide the rest of the way so the chapter lands flush at the top, instead of leaving it half-aligned.
- * Going down it looks at the chapter coming up from below; going up, at the one coming down from above.
- * Anything under 80% is left alone, so the page still scrolls freely. A tall chapter is never pulled
- * back to its top while the visitor reads through it. Does nothing without Lenis (reduced motion).
+ * 다음 단계가 이미 화면의 80% 이상을 덮은 상태에서 방문자가 스크롤을 멈추면,
+ * 어중간하게 걸쳐 두지 않고 단계가 화면 위쪽에 딱 맞도록 나머지를 부드럽게 옮긴다.
+ * 내려갈 때는 아래에서 올라오는 단계를, 올라갈 때는 위에서 내려오는 단계를 본다.
+ * 80%가 안 되면 그대로 두므로 페이지는 여전히 자유롭게 스크롤된다. 긴 단계를 읽는 도중에
+ * 맨 위로 끌어올리는 일은 없다. Lenis가 없으면(동작 줄이기) 아무것도 하지 않는다.
  */
 export function useSectionSnap(lenisRef: RefObject<Lenis | null>, paused: boolean) {
   useEffect(() => {
@@ -48,7 +48,7 @@ export function useSectionSnap(lenisRef: RefObject<Lenis | null>, paused: boolea
           break;
         }
         if (!goingDown && r.bottom < vh - 1) {
-          // a section about as tall as the screen lands at its top; a taller one at its bottom edge
+          // 화면 높이와 비슷한 섹션은 위쪽에, 더 긴 섹션은 아래쪽 끝에 맞춘다
           target = r.height <= vh * 1.02 ? y + r.top : y + r.bottom - vh;
           break;
         }

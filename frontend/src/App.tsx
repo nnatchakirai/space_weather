@@ -7,8 +7,8 @@ import { UnifiedJourney } from './journey/UnifiedJourney';
 import type { Lang, ViewKind } from './types/spaceWeather';
 
 /**
- * One page, two ways to look at it. /explore opens the free 3D view; everything else is the journey.
- * The old comparison URLs still work: /v1 lands on the journey, /v2 on exploration.
+ * 한 페이지를 두 가지 방식으로 본다. /explore는 자유 3D 화면이고, 나머지는 모두 여정이다.
+ * 예전 비교용 주소도 그대로 열린다. /v1은 여정, /v2는 탐색으로 간다.
  */
 function readViewFromUrl(): ViewKind {
   const path = window.location.pathname;

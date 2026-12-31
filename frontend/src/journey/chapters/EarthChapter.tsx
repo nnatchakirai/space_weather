@@ -42,6 +42,7 @@ export function EarthChapter({ snapshot, lang }: ChapterProps) {
             <span>{jejuTime}</span>
           </div>
           <p className="micro-hint">{t.v1.earth.jejuHint}</p>
+          <img className="jeju-photo" src="/space/jeju.webp" alt={t.v1.earth.jejuPhotoAlt} loading="lazy" />
           <Sparkline
             values={magValues}
             color={isStorm ? 'var(--color-level-severe)' : 'var(--color-accent-2)'}

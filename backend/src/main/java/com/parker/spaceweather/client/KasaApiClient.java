@@ -58,9 +58,9 @@ public class KasaApiClient {
 	private static final Logger log = LoggerFactory.getLogger(KasaApiClient.class);
 	private static final double MISSING_VALUE_THRESHOLD = -90000.0;
 	private static final int MAX_TREND_POINTS = 30;
-	/** Jeju sends one row a second, about 5 MB for 14 hours. Only the newest 3 hours are used, so only those are read. */
+	/** 제주 자료는 1초에 한 줄씩, 14시간치 약 5MB가 온다. 최근 3시간만 쓰므로 그만큼만 읽는다. */
 	private static final int JEJU_ROWS = 10800;
-	/** How long the last measurement may stand in while its feed keeps failing. */
+	/** 자료를 계속 받지 못하는 동안 마지막 측정값을 대신 쓸 수 있는 시간. */
 	private static final Duration KEEP_MEASUREMENT = Duration.ofHours(1);
 
 	private final String baseUrl;
@@ -110,16 +110,16 @@ public class KasaApiClient {
 				.executor(virtualExecutor)
 				.build();
 
-		// Updated at least every few minutes. Kp and Kk belong here too: a new Kp appears first and its Kk follows later.
+		// 적어도 몇 분마다 갱신되는 자료. Kp와 Kk도 여기에 속한다. 새 Kp가 먼저 나오고 그 Kk는 나중에 따라온다.
 		this.kindex = frequent("/kindex", this::parseGeomagnetic);
 		this.solarWind = frequent("/ace/sw", this::parseSolarWind);
 		this.jeju = new Feed<>("/magnetism/jeju", KEEP_MEASUREMENT,
 				() -> parseJejuMagnetism(fetchKasa("/magnetism/jeju", JEJU_ROWS)), (v, at) -> null);
-		// A new quarter-hour is added every 15 minutes.
+		// 15분마다 새 15분치가 추가된다.
 		this.ionosphere = new Feed<>("/ionosphere/icheon", KEEP_MEASUREMENT,
 				() -> parseIonosphere(fetchKasa("/ionosphere/icheon")), (v, at) -> at.plus(Duration.ofMinutes(15)));
 		this.imf = new Feed<>("NOAA IMF", KEEP_MEASUREMENT, () -> parseImf(fetchUrlJson(noaaImfUrl, "NOAA IMF")), (v, at) -> null);
-		// Stamped about once a day so far, but it may be revised, so it is looked at every hour.
+		// 지금까지는 하루에 한 번쯤 발표되었지만 수정될 수 있으므로 한 시간마다 확인한다.
 		this.probabilities = new Feed<>("/prob", Duration.ofDays(1),
 				() -> parseProbabilities(fetchKasa("/prob")), (v, at) -> at.plus(Duration.ofHours(1)));
 		this.day = forecast("/forecast/day?count=1", Duration.ofHours(3));
@@ -132,7 +132,7 @@ public class KasaApiClient {
 		return new Feed<>(path, KEEP_MEASUREMENT, () -> parse.apply(fetchKasa(path)), (v, at) -> null);
 	}
 
-	/** A forecast is asked for again once the next issue should be out, then every few minutes until it is. */
+	/** 다음 예보가 나올 때가 되면 다시 요청하고, 나올 때까지 몇 분마다 확인한다. */
 	private Feed<JsonNode> forecast(String path, Duration issuedEvery) {
 		return new Feed<>(path, issuedEvery.multipliedBy(2), () -> firstListItem(fetchKasa(path)),
 				(item, at) -> nextIssue(item.path("date").asText(""), issuedEvery, at));
@@ -147,15 +147,15 @@ public class KasaApiClient {
 	}
 
 	/**
-	 * Asks every feed that is due, or all of them with {@code force}.
-	 * Each result completes when its feed has answered, failed or run out of time; {@link #snapshot()} can be read before that.
+	 * 요청할 때가 된 자료를 모두 요청한다. {@code force}이면 전부 요청한다.
+	 * 각 결과는 해당 자료가 응답하거나 실패하거나 시간이 초과되면 완료된다. {@link #snapshot()}은 그 전에도 읽을 수 있다.
 	 */
 	public List<CompletableFuture<Void>> refresh(boolean force) {
 		Instant now = Instant.now();
 		return feeds.stream().map(feed -> feed.refresh(now, force, virtualExecutor)).toList();
 	}
 
-	/** Asks again only the feeds that just failed and have waited long enough. {@code onArrived} runs for each that now answers. */
+	/** 방금 실패했고 충분히 기다린 자료만 다시 요청한다. 이번에 응답한 자료마다 {@code onArrived}를 실행한다. */
 	public void retryFailed(Runnable onArrived) {
 		Instant now = Instant.now();
 		for (Feed<?> feed : feeds) {
@@ -169,7 +169,7 @@ public class KasaApiClient {
 		}
 	}
 
-	/** Puts together the newest value of each feed. */
+	/** 각 자료의 최신 값을 하나로 모은다. */
 	public SpaceWeatherSnapshotDto snapshot() {
 		Instant now = Instant.now();
 		long okCount = feeds.stream().filter(Feed::isOk).count();
@@ -268,7 +268,7 @@ public class KasaApiClient {
 		return fetchUrlJson(url, label, Integer.MAX_VALUE);
 	}
 
-	/** The request timeout stops at the response headers, so the download as a whole gets a limit of its own. */
+	/** 요청 제한 시간은 응답 헤더까지만 적용되므로, 내려받기 전체에는 따로 제한을 둔다. */
 	private JsonNode fetchUrlJson(String url, String label, int maxRows) {
 		Future<JsonNode> download = virtualExecutor.submit(() -> download(url, label, maxRows));
 		try {
@@ -305,7 +305,7 @@ public class KasaApiClient {
 		}
 	}
 
-	/** Reads a KASA answer up to the given number of "Data" rows, newest first, and leaves the rest undownloaded. */
+	/** KASA 응답을 최신순으로 정해진 "Data" 줄 수까지만 읽고, 나머지는 내려받지 않는다. */
 	private JsonNode readNewestRows(InputStream body, int maxRows) throws IOException {
 		ObjectNode root = objectMapper.createObjectNode();
 		try (JsonParser parser = objectMapper.createParser(body)) {
@@ -547,8 +547,8 @@ public class KasaApiClient {
 	}
 
 	/**
-	 * The official KASA and NOAA storm grades G1 to G5, by the measured Kp. Below them, Kp 4 is "a little active", as NICT names it.
-	 * Kp comes in thirds and counts as the nearest whole number (4.67 is "5-", so G1); only 9- (8.67) stays in G4.
+	 * 측정된 Kp로 정하는 KASA와 NOAA의 공식 폭풍 등급 G1~G5. 그 아래의 Kp 4는 NICT의 표현을 따라 "조금 활발"로 본다.
+	 * Kp는 3분의 1 단위로 나오며 가장 가까운 정수로 센다(4.67은 "5-"이므로 G1). 9-(8.67)만 G4에 남는다.
 	 */
 	static String geomagneticLevel(double kp) {
 		if (kp >= 9.0) {

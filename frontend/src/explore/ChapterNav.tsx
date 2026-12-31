@@ -19,7 +19,7 @@ interface ChapterNavProps {
   onSelect: (p: CameraPreset) => void;
 }
 
-/** The five stops of the journey and Parker Solar Probe, as camera jumps for free exploration. */
+/** 여정의 다섯 지점과 파커 태양 탐사선. 자유 탐색에서 카메라를 바로 옮기는 버튼이다. */
 export function ChapterNav({ lang, preset, onSelect }: ChapterNavProps) {
   const t = translations[lang];
   return (

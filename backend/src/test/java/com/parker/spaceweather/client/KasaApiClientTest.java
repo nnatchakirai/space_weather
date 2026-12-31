@@ -31,7 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Runs the client against a local stand-in for KASA and NOAA. */
+/** KASA와 NOAA를 대신하는 로컬 서버로 클라이언트를 시험한다. */
 class KasaApiClientTest {
 
 	private static final String JEJU = "/api/magnetism/jeju";
@@ -80,7 +80,7 @@ class KasaApiClientTest {
 			}
 			exchange.sendResponseHeaders(200, body.length);
 			if (path.equals(JEJU) && jejuStalls) {
-				// Headers and a first piece arrive, then nothing more.
+				// 헤더와 첫 조각만 오고 그 뒤로는 아무것도 오지 않는다.
 				exchange.getResponseBody().write(body, 0, 10);
 				exchange.getResponseBody().flush();
 				try {
@@ -146,7 +146,7 @@ class KasaApiClientTest {
 	@Test
 	void readsOnlyTheNewestJejuRows() throws Exception {
 		String row = "{\"Time\":\"%s\",\"Raw_Hx\":1.0,\"Raw_Hy\":1.0,\"Raw_Hz\":1.0,\"Raw_F\":%d}";
-		// The tail is not valid JSON, so this passes only if reading stops at the newest 10,800 rows.
+		// 끝부분은 올바른 JSON이 아니므로, 최신 10,800줄에서 읽기를 멈춰야만 통과한다.
 		bodies.put(JEJU, "{\"Error\":false,\"Data\":[" + String.format(row, "newest", 49000)
 				+ ("," + String.format(row, "older", 48000)).repeat(10800) + ",broken");
 		KasaApiClient client = client(5000);

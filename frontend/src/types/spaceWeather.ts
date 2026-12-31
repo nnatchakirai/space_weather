@@ -1,6 +1,6 @@
 export type ViewMode = 'live' | 'storm';
 export type Lang = 'ko' | 'ja';
-/** guide: the scroll journey drives the camera; explore: the visitor flies the 3D scene freely */
+/** guide: 스크롤 여정이 카메라를 움직인다. explore: 방문자가 3D 장면을 자유롭게 돌아다닌다 */
 export type ViewKind = 'guide' | 'explore';
 export type GeomagneticLevel = 'QUIET' | 'ACTIVE' | 'G1' | 'G2' | 'G3' | 'G4' | 'G5';
 export type ImpactLevel = 'LOW' | 'MODERATE' | 'HIGH';

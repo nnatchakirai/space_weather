@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { type ChapterId, chapterToPreset } from './chapters';
 
 /**
- * Keeps the chapter on screen, the camera preset that goes with it and the URL hash in step.
- * While `suspended` (exploring), the URL is left alone; it catches up on return.
- * The hash is replaced, not pushed, so scrolling does not fill the back-button history.
+ * 화면에 있는 단계, 그에 맞는 카메라 위치, 주소의 해시를 서로 맞춘다.
+ * `suspended`인 동안(탐색 중)에는 주소를 건드리지 않고, 돌아오면 다시 맞춘다.
+ * 해시는 새로 쌓지 않고 바꿔 쓰므로, 스크롤해도 뒤로 가기 기록이 가득 차지 않는다.
  */
 export function useChapterSync(suspended = false) {
   const [chapter, setChapter] = useState<ChapterId>('hero');

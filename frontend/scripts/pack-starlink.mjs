@@ -1,10 +1,10 @@
 /**
- * Refreshes the Starlink orbits: node scripts/pack-starlink.mjs [downloaded.csv]
- * Without a file it downloads once from CelesTrak, which asks for no more than one download every two hours.
+ * 스타링크 궤도를 갱신한다: node scripts/pack-starlink.mjs [내려받은 파일.csv]
+ * 파일을 주지 않으면 CelesTrak에서 한 번 내려받는다. CelesTrak은 두 시간에 한 번 이하로만 내려받기를 요청한다.
  *
- * public/space/starlink.bin: six uint16 per satellite, at the shared epoch written to starlink.meta.json:
- * inclination / 180°, ascending node / 360°, position along the orbit / 360°, (revolutions per day - 11) / 6,
- * the number in its name, launch year.
+ * public/space/starlink.bin: 위성마다 uint16 여섯 개. starlink.meta.json에 적힌 공통 기준 시각의 값이다.
+ * 궤도 경사각 / 180°, 승교점 / 360°, 궤도 위 위치 / 360°, (하루 공전 횟수 - 11) / 6,
+ * 이름에 붙은 번호, 발사 연도.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -40,7 +40,7 @@ const RECORD = 12;
 const turn = (deg) => Math.round((((deg % 360) + 360) % 360) * (65535 / 360));
 const out = Buffer.alloc(sats.length * RECORD);
 sats.forEach((s, k) => {
-  // bring every satellite to the same moment, with the drift the Earth's bulge (J2) gives its orbit
+  // 지구가 불룩한 모양(J2)이라 생기는 궤도 변화까지 넣어, 모든 위성을 같은 시각으로 맞춘다
   const days = (epoch - s.epoch) / 86400000;
   const a = Math.cbrt(398600.4418 / ((s.n * 2 * Math.PI) / 86400) ** 2);
   const bulge = 1.08263e-3 * (6378.137 / a) ** 2 * s.n * 360;

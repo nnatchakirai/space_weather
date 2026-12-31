@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-/** Real imagery and models served from public/space. Sources and licences: public/space/CREDITS.md. */
+/** public/space에서 불러오는 실제 사진과 모델. 출처와 라이선스: public/space/CREDITS.md. */
 export const SPACE_ASSETS = '/space/';
 
 function flatTexture([r, g, b]: [number, number, number], srgb: boolean): THREE.DataTexture {
@@ -13,13 +13,13 @@ function flatTexture([r, g, b]: [number, number, number], srgb: boolean): THREE.
 interface MapSpec {
   uniforms: THREE.IUniform[];
   file: string;
-  /** Shown until the image arrives, and for good if it cannot be loaded. */
+  /** 이미지가 도착할 때까지 보이는 색. 불러오지 못하면 계속 이 색으로 남는다. */
   flat: [number, number, number];
-  /** Colour imagery is sRGB; masks and normals are plain data. */
+  /** 색 이미지는 sRGB이고, 마스크와 노멀은 일반 데이터다. */
   srgb?: boolean;
 }
 
-/** Binds a flat colour to each uniform now and swaps the real image in when it has loaded. */
+/** 우선 각 유니폼에 단색을 넣고, 실제 이미지를 다 불러오면 바꿔 넣는다. */
 export function loadSpaceMaps(specs: MapSpec[], anisotropy: number): { dispose: () => void } {
   const loader = new THREE.TextureLoader();
   const owned: THREE.Texture[] = [];

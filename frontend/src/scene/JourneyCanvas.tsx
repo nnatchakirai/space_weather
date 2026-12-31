@@ -53,7 +53,7 @@ function smoothstep(edge0: number, edge1: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-const JEJU_LONLAT: [number, number] = [126.53, 33.49];
+const JEJU_LONLAT: [number, number] = [126.3, 33.43];
 
 export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: JourneyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -78,7 +78,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
     const globeProjection = geoOrthographic().clipAngle(90);
     const today = new Date();
     const sunTurn = sunOrientation(today);
-    // how far the Earth's axis leans on screen, clockwise, with the Sun on the left
+    // 태양이 왼쪽에 있을 때 지구 자전축이 화면에서 시계 방향으로 기운 정도
     const pole = earthPole(today);
     const axisLean = Math.atan2(pole.x, pole.y);
     const globePath = geoPath(globeProjection, ctx);
@@ -158,7 +158,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       const densityNorm = clamp01(snap.solarWind.protonDensity / 50);
       const mouse = mouseRef.current;
 
-      // the same near-black sky as the 3D scene
+      // 3D 장면과 같은, 검정에 가까운 하늘
       const bgGrad = ctx.createRadialGradient(
         width * lerp(0.28, 0.52, p),
         height * 0.5,
@@ -179,7 +179,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, width, height);
 
-      // Stars with parallax
+      // 시차가 있는 별
       for (const s of stars) {
         const px = ((s.x * width - mouse.nx * s.depth * 24) + width) % width;
         const py = ((s.y * height - mouse.ny * s.depth * 18 - p * s.depth * 120) + height) % height;
@@ -190,13 +190,13 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.fill();
       }
 
-      // Scroll-driven body transforms
+      // 스크롤에 따른 천체의 위치와 크기
       const wSun = smoothstep(0.08, 0.25, p) * (1 - smoothstep(0.36, 0.5, p));
       const wWind = smoothstep(0.34, 0.48, p) * (1 - smoothstep(0.58, 0.7, p));
       const wEarth = smoothstep(0.56, 0.7, p) * (1 - smoothstep(0.8, 0.92, p));
       const wImpact = smoothstep(0.78, 0.92, p);
 
-      // on the opening screen both bodies sit in the upper half, clear of the headline
+      // 첫 화면에서는 두 천체 모두 제목을 피해 위쪽 절반에 놓인다
       const lineY = height * lerp(0.28, 0.52, smoothstep(0.03, 0.2, p));
       let sunX = width * 0.21;
       let sunY = lineY;
@@ -229,7 +229,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
       earthX -= mouse.nx * 18;
       earthY -= mouse.ny * 12;
 
-      // --- 1. SIMPLEX CURL-NOISE SOLAR WIND PARTICLES ---
+      // --- 1. 심플렉스 컬 노이즈 태양풍 입자 ---
       const activeCount = Math.floor(lerp(150, particles.length, Math.max(densityNorm, wWind * 0.92)));
       const windColor = isStorm
         ? { r: 238, g: 102, b: 68 }
@@ -256,14 +256,14 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         const spread = lerp(0.48, 1.38, pt.t);
         const rawY = lerp(sunY, earthY, pt.t) + pt.yOffset * corridorHalfH * spread;
 
-        // 3D Simplex curl-noise turbulence
+        // 3D 심플렉스 컬 노이즈 난류
         const nFreq = 0.0032;
         const nTime = elapsed * (0.28 + speedNorm * 0.45);
         const curlY = noise3D(baseX * nFreq, rawY * nFreq, nTime + pt.phase * 0.15) * lerp(20, 58, Math.max(kpNorm, wWind * 0.55));
         const curlX = noise3D(baseX * nFreq + 11.4, rawY * nFreq - 5.2, nTime) * 18;
         const baseY = rawY + curlY;
 
-        // Cursor magnetic probe deflection
+        // 커서가 자석처럼 입자를 밀어내는 효과
         let hitGlow = 0;
         if (mouse.active) {
           const dx = baseX + curlX + pt.displaceX - mouse.x;
@@ -283,7 +283,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         const px = baseX + curlX + pt.displaceX;
         let py = baseY + pt.displaceY;
 
-        // Deflect around Earth magnetosphere bow shock
+        // 지구 자기권의 뱃머리 충격파를 돌아서 흐른다
         const edx = px - earthX;
         const edy = py - earthY;
         const shieldR = earthR * lerp(2.15, 1.48, kpNorm);
@@ -311,7 +311,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.stroke();
       }
 
-      // --- 2. SUN WITH SIMPLEX-NOISE CORONA FILAMENTS ---
+      // --- 2. 심플렉스 노이즈 코로나 실무늬가 있는 태양 ---
       if (sunX + sunR * 2.3 > 0) {
         const coronaR = sunR * (isStorm ? 2.1 : 1.75);
         const corona = ctx.createRadialGradient(sunX, sunY, sunR * 0.72, sunX, sunY, coronaR);
@@ -331,7 +331,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.arc(sunX, sunY, coronaR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Simplex-noise undulating plasma corona ring
+        // 심플렉스 노이즈로 일렁이는 플라스마 코로나 고리
         ctx.save();
         ctx.translate(sunX, sunY);
         const steps = 96;
@@ -350,7 +350,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.lineWidth = isStorm ? 3 : 1.8;
         ctx.stroke();
 
-        // Flare prominence arcs
+        // 플레어 홍염 고리
         const arcCount = isStorm ? 8 : 4;
         for (let i = 0; i < arcCount; i++) {
           const ang = (i / arcCount) * Math.PI * 2 + elapsed * (isStorm ? 0.14 : 0.05);
@@ -370,7 +370,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         }
         ctx.restore();
 
-        // Sun sphere body
+        // 태양 본체
         const sunBody = ctx.createRadialGradient(
           sunX - sunR * 0.28,
           sunY - sunR * 0.22,
@@ -388,14 +388,14 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Hoverable sunspots from the KASA report, on the disc as seen from the Earth: north up, west to the right
+        // 마우스를 올릴 수 있는 KASA 보고 흑점. 지구에서 본 원반 위의 위치이며, 위가 북쪽, 오른쪽이 서쪽이다
         let foundHover: HoveredSpot | null = null;
         for (const spot of snap.sunspots) {
           const { leader, members } = drawnSpots(spot);
           for (const m of members) {
             const p = new THREE.Vector3(m.x, m.y, m.z).applyQuaternion(sunTurn);
             if (p.x <= 0.05) continue;
-            // a round spot is squeezed toward the limb as the surface turns away
+            // 둥근 흑점은 표면이 돌아 나가는 가장자리로 갈수록 납작해진다
             const [mx, my, r] = [sunX - p.z * sunR, sunY - p.y * sunR, m.w * sunR];
             const toward = Math.atan2(-p.y, -p.z);
             ctx.fillStyle = 'rgba(92, 40, 14, 0.82)';
@@ -432,11 +432,11 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         hoverCallbackRef.current(null);
       }
 
-      // --- 3. EARTH (d3-geo REAL ORTHOGRAPHIC GLOBE) & MAGNETOSPHERE ---
+      // --- 3. 지구(d3-geo 실제 정사영 지구본)와 자기권 ---
       if (earthX - earthR * 2.4 < width) {
         const shieldCompression = lerp(2.15, 1.48, kpNorm);
 
-        // Magnetosphere bow shock & dipole loops
+        // 자기권 뱃머리 충격파와 쌍극자 고리
         ctx.save();
         ctx.translate(earthX, earthY);
         const flexY = mouse.active ? mouse.ny * 18 : 0;
@@ -465,7 +465,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         }
         ctx.restore();
 
-        // Subtle atmospheric limb halo
+        // 대기 가장자리의 은은한 빛
         const atmo = ctx.createRadialGradient(earthX, earthY, earthR * 0.92, earthX, earthY, earthR * 1.28);
         atmo.addColorStop(0, isStorm ? 'rgba(238, 102, 68, 0.38)' : 'rgba(122, 184, 238, 0.36)');
         atmo.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -474,7 +474,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.arc(earthX, earthY, earthR * 1.28, 0, Math.PI * 2);
         ctx.fill();
 
-        // d3-geo Orthographic real-continent globe
+        // d3-geo 정사영으로 그린 실제 대륙 지구본
         const centerLon = lerp(-126.5 + Math.sin(elapsed * 0.14) * 24, -126.5, wEarth * 0.7);
         const centerLat = lerp(-24, -30, wEarth);
         globeProjection
@@ -482,7 +482,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
           .scale(earthR)
           .rotate([centerLon + (mouse.nx * -10), centerLat + (mouse.ny * 6), (-axisLean * 180) / Math.PI]);
 
-        // Deep slate-navy ocean sphere fill
+        // 짙은 청회색 바다 채우기
         const eGrad = ctx.createRadialGradient(
           earthX - earthR * 0.42,
           earthY - earthR * 0.22,
@@ -499,14 +499,14 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Graticule lines
+        // 경위도 선
         ctx.beginPath();
         globePath(graticule);
         ctx.strokeStyle = 'rgba(122, 184, 238, 0.14)';
         ctx.lineWidth = 0.7;
         ctx.stroke();
 
-        // Real continents from world-atlas TopoJSON (muted slate)
+        // world-atlas TopoJSON의 실제 대륙(차분한 청회색)
         ctx.beginPath();
         globePath(land);
         ctx.fillStyle = isStorm ? 'rgba(62, 52, 50, 0.88)' : 'rgba(54, 68, 82, 0.88)';
@@ -515,18 +515,18 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         ctx.lineWidth = 0.9;
         ctx.stroke();
 
-        // Crisp rim highlight
+        // 또렷한 가장자리 빛
         ctx.beginPath();
         ctx.arc(earthX, earthY, earthR, 0, Math.PI * 2);
         ctx.strokeStyle = isStorm ? 'rgba(238, 102, 68, 0.65)' : 'rgba(122, 184, 238, 0.58)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
 
-        // Polar Aurora undulating curtains (simplex-noise)
+        // 일렁이는 극지방 오로라 커튼(심플렉스 노이즈)
         ctx.save();
         ctx.translate(earthX, earthY);
         ctx.rotate(axisLean);
-        // oxygen green, as in the 3D scene
+        // 3D 장면과 같은 산소의 초록색
         ctx.strokeStyle = 'rgba(84, 214, 138, 0.68)';
         ctx.lineWidth = lerp(1.6, 3.2, kpNorm);
         ctx.shadowColor = '#54d68a';
@@ -547,7 +547,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         }
         ctx.restore();
 
-        // Projected Jeju Observatory square crosshair pin (solar orange)
+        // 지구본에 투영한 제주 관측소의 사각 십자 핀(태양 주황색)
         const rot = globeProjection.rotate();
         const centerGeo: [number, number] = [-rot[0], -rot[1]];
         if (geoDistance(JEJU_LONLAT, centerGeo) < Math.PI / 2 - 0.05) {
@@ -578,7 +578,7 @@ export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: Journey
         }
       }
 
-      // Precision 1px instrument crosshair reticle
+      // 1px 굵기의 정밀 계기용 십자선
       if (mouse.active) {
         const mx = mouse.x;
         const my = mouse.y;

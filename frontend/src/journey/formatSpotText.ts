@@ -12,8 +12,8 @@ const JA: Record<string, string> = {
 };
 
 /**
- * Sunspot change notes arrive in Korean from KASA, such as "증가(70→90)"; swap the words for Japanese.
- * A word missing from the list is left out, so the Japanese page shows the bare figures rather than Korean.
+ * KASA의 흑점 변화 메모는 "증가(70→90)"처럼 한국어로 오므로 낱말을 일본어로 바꾼다.
+ * 목록에 없는 낱말은 빼서, 일본어 화면에 한국어 대신 숫자만 보이게 한다.
  */
 export function formatSpotText(text: string, lang: Lang): string {
   if (lang !== 'ja') return text;

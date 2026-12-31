@@ -20,8 +20,8 @@ export const IMPACT_COLORS: Record<ImpactLevel, string> = {
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /**
- * Snapshot times are all UTC, written as "2026-12-22T05:27:04Z", "2026-12-22 03:00:00" or "202612220516(52)".
- * Returns the Korean date and time to show, or null when the text is not a time.
+ * 스냅샷 시각은 모두 UTC이며 "2026-12-22T05:27:04Z", "2026-12-22 03:00:00", "202612220516(52)" 형식으로 온다.
+ * 화면에 보여 줄 한국 날짜와 시각을 돌려주고, 시각이 아닌 글이면 null을 돌려준다.
  */
 function toKst(raw: string | undefined): { date: string; time: string } | null {
   const m = raw?.trim().match(/^(\d{4})-?(\d{2})-?(\d{2})[T ]?(\d{2}):?(\d{2})/);
@@ -36,12 +36,12 @@ export function formatKst(raw: string | undefined): string {
   return k ? `${k.date} ${k.time} KST` : '--:-- KST';
 }
 
-/** Clock time only, for chart labels: "12:00". */
+/** 그래프 눈금에 쓰는 시각만: "12:00". */
 export function formatKstClock(raw: string): string {
   return toKst(raw)?.time ?? raw;
 }
 
-/** The numbers first, then what they mean, then Korea when it differs from the planet as a whole. */
+/** 숫자를 먼저, 그 뜻을 다음에, 한국이 지구 전체와 다를 때는 한국 상황을 마지막에 쓴다. */
 export function getHeroNarrative(snapshot: SpaceWeatherSnapshot, lang: Lang): string {
   const speedKmh = Math.round((snapshot.solarWind.bulkSpeed * 3600) / 10000);
   const kp = snapshot.geomagnetic.kpCurrent.toFixed(1);
@@ -158,9 +158,10 @@ export const translations = {
         desc: '지구 주위의 보이지 않는 자기 방패(자기권)가 태양풍을 막아냅니다. 태양풍이 강해지면 태양 쪽 경계(자기권계면)가 지구 쪽으로 눌리고 극지방 오로라가 강해집니다.',
         kpChartTitle: '최근 24시간 Kp(전역) 대비 Kk(한반도)',
         kpHint: '태풍·지진 등급처럼 지구 자기장의 흔들림을 0~9로 표시합니다 (Kp 5부터 G1 폭풍).',
-        jejuTitle: '제주 지구자기장 관측소 (33.49°N, 126.53°E)',
+        jejuTitle: '제주 지구자기장 관측소 (33.43°N, 126.30°E)',
         totalF: '전체 자기장 세기 (F)',
-        jejuHint: '한반도 평상시 약 49,200 nT 부근에서 수십~수백 nT만 급변해도 교란 신호입니다.',
+        jejuHint: '제주의 자기장 세기는 평소 약 49,200 nT입니다. 짧은 시간에 수십~수백 nT가 변하면 지구 자기장이 흔들리고 있다는 신호입니다.',
+        jejuPhotoAlt: '위성에서 본 제주도. 가운데에 초록빛 한라산이 있습니다.',
         ionoTitle: '이천 전리권 관측소 (GPS 신호 흔들림)',
         ionoS4: '신틸레이션 (S4 최대)',
         ionoAvg: '평균',
@@ -191,7 +192,7 @@ export const translations = {
         backLive: '실시간 실황 복귀',
       },
       footerSource: '데이터 출처: 우주항공청 우주환경센터(KASA) · NOAA SWPC 공공 Open API',
-      footerImagery: '이미지·3D 모델: NASA, Solar System Scope (CC BY 4.0)',
+      footerImagery: '이미지·3D 모델: NASA, Solar System Scope (CC BY 4.0), Copernicus Sentinel-2',
       footerStack: '엔진: React, Three.js, d3-geo, d3-shape, simplex-noise, GSAP, Lenis',
     },
     v2: {
@@ -236,7 +237,7 @@ export const translations = {
         shield: '지구 자기권 방어막',
         shieldDesc: '태양풍 입자를 튕겨 내는 지구 주위의 보이지 않는 자기 방패입니다. Kp가 오르면 태양 쪽 경계(자기권계면)가 지구 쪽으로 눌립니다.',
         jeju: '제주 지구자기장 관측소',
-        jejuDesc: '대한민국 제주(33.49°N, 126.53°E)에서 자기장 3축(Hx, Hy, Hz)과 총 세기(F)를 계측합니다.',
+        jejuDesc: '대한민국 제주(33.43°N, 126.30°E)에서 자기장 3축(Hx, Hy, Hz)과 총 세기(F)를 계측합니다.',
         satelliteImpact: '위성 운영 영향',
         altitude: '고도',
         parkerNow: (km: string, speed: string) => `지금 태양에서 ${km}만 km, 초속 ${speed} km`,
@@ -355,9 +356,10 @@ export const translations = {
         desc: '地球を包む見えない磁気の盾(磁気圏)が太陽風を防いでいます。太陽風が強まると太陽側の境界(磁気圏界面)が地球側へ押し込まれ、極域オーロラが強まります。',
         kpChartTitle: '直近24時間 Kp(世界) 対 Kk(韓国)、韓国時間',
         kpHint: '台風や地震の階級のように地磁気の揺れを0〜9で表します (Kp 5からG1磁気嵐)。',
-        jejuTitle: '済州 地磁気観測所 (33.49°N, 126.53°E)',
+        jejuTitle: '済州 地磁気観測所 (33.43°N, 126.30°E)',
         totalF: '全磁力 (F)',
-        jejuHint: '韓国付近の平常値 約49,200 nT から数十〜数百nT急変するだけでも擾乱のサインです。',
+        jejuHint: '済州の磁場の強さは普段 約49,200 nTです。短い時間に数十〜数百 nT変わると、地球の磁場が乱れているサインです。',
+        jejuPhotoAlt: '衛星から見た済州島。中央に緑の漢拏山があります。',
         ionoTitle: '利川 電離圏観測所 (GPS電波の揺らぎ)',
         ionoS4: 'シンチレーション (S4最大)',
         ionoAvg: '平均',
@@ -388,7 +390,7 @@ export const translations = {
         backLive: 'リアルタイム実況に戻る',
       },
       footerSource: 'データ出典: 韓国宇宙環境センター(KASA)・NOAA SWPC 公開 Open API',
-      footerImagery: '画像・3Dモデル: NASA, Solar System Scope (CC BY 4.0)',
+      footerImagery: '画像・3Dモデル: NASA, Solar System Scope (CC BY 4.0), Copernicus Sentinel-2',
       footerStack: '技術: React, Three.js, d3-geo, d3-shape, simplex-noise, GSAP, Lenis',
     },
     v2: {
@@ -433,7 +435,7 @@ export const translations = {
         shield: '地球磁気圏シールド',
         shieldDesc: '太陽風粒子を跳ね返す地球周囲の見えない磁気の盾です。Kpが上がると太陽側の境界(磁気圏界面)が地球側へ押し込まれます。',
         jeju: '済州 地磁気観測所',
-        jejuDesc: '韓国・済州(33.49°N, 126.53°E)で地磁気3軸(Hx, Hy, Hz)と全磁力(F)を計測します。',
+        jejuDesc: '韓国・済州(33.43°N, 126.30°E)で地磁気3軸(Hx, Hy, Hz)と全磁力(F)を計測します。',
         satelliteImpact: '衛星運用への影響',
         altitude: '高度',
         parkerNow: (km: string, speed: string) => `現在、太陽から${km}万km、秒速${speed} km`,

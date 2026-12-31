@@ -11,7 +11,7 @@
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
 }
 
-/* PARKER project tokens: alert levels are data semantics */
+/* PARKER 프로젝트 토큰: 경보 단계 색은 자료의 뜻을 나타낸다 */
 :root {
   --color-level-calm: var(--magnetosphere);
   --color-level-watch: oklch(84% 0.13 95);
@@ -29,9 +29,9 @@
 
 
 /*
- * Journey palette. The page is the space between the Sun and the Earth:
- * the accent runs from photosphere amber at the Sun to magnetosphere cyan at the Earth,
- * driven by --journey (0 at the top of the story, 1 at the end).
+ * 여정 색상. 페이지는 태양과 지구 사이의 공간이다.
+ * 강조색은 태양 쪽 광구의 호박색에서 지구 쪽 자기권의 청록색으로 이어지며,
+ * --journey(이야기의 맨 위가 0, 끝이 1)에 따라 바뀐다.
  */
 :root {
   --void: #04060b;
@@ -44,7 +44,7 @@
   --journey-accent: color-mix(in oklab, var(--photosphere), var(--magnetosphere) calc(var(--journey) * 100%));
 
   --color-paper: var(--void);
-  /* raised steps are the sky with a little sunlight on it, never a second hue */
+  /* 한 단계 밝은 면은 우주 배경색이 햇빛을 조금 받은 것일 뿐, 다른 색상을 쓰지 않는다 */
   --color-paper-2: color-mix(in oklab, var(--void) 95%, var(--corona));
   --color-paper-3: color-mix(in oklab, var(--void) 89%, var(--corona));
   --color-accent-ink: var(--void);
@@ -66,7 +66,7 @@
 }
 :lang(ja) { --font-body: "IBM Plex Sans JP", "IBM Plex Sans KR", ui-sans-serif, system-ui, sans-serif; }
 
-/* former Midnight accents, now drawn from the journey palette (magnetosphere cyan) */
+/* 예전 Midnight 강조색. 이제 여정 색상(자기권 청록색)에서 가져온다 */
 :root {
   --color-accent: var(--magnetosphere);
   --color-accent-2: color-mix(in oklab, var(--magnetosphere) 62%, var(--void));

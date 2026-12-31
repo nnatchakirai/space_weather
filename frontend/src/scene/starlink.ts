@@ -6,12 +6,12 @@ import meta from './starlink.meta.json';
 
 const EARTH_KM = 6378.137;
 const TAU = Math.PI * 2;
-/** The camera has to come this close: nearer than any preset view, so only a visitor who zooms in finds them. */
+/** 카메라가 이만큼 가까이 와야 보인다. 어떤 기본 시점보다도 가까워서, 직접 확대한 방문자만 찾을 수 있다. */
 const SEEN_FROM = 2.4;
 const FULL_FROM = 2;
-/** Length of the trail behind each satellite, in radians of its orbit. */
+/** 각 위성 뒤에 남는 궤적의 길이(궤도 위의 라디안). */
 const TRAIL = 0.17;
-/** How near the pointer must come to a satellite to pick it, and how far it may drift before letting go, in pixels. */
+/** 위성을 고르려면 포인터가 얼마나 가까워야 하는지, 얼마나 멀어지면 놓는지(픽셀). */
 const PICK_PX = 10;
 const HOLD_PX = 18;
 
@@ -25,19 +25,19 @@ export interface StarlinkInfo {
 
 const ORBIT_GLSL = /* glsl */ `
   uniform float uSeconds, uGlobe;
-  // orbit = inclination, ascending node, place along the orbit
+  // orbit = 궤도 경사각, 승교점, 궤도 위 위치
   vec3 onOrbit(vec3 orbit, float rate, float height, float behind) {
     float u = orbit.z + rate * uSeconds - behind;
     float ci = cos(orbit.x), cn = cos(orbit.y), sn = sin(orbit.y), cu = cos(u), su = sin(u);
     return vec3(cn * cu - sn * su * ci, su * sin(orbit.x), -(sn * cu + cn * su * ci)) * height;
   }
-  // the Sun lies toward -x: behind the globe a satellite is in the Earth's shadow and all but goes out
+  // 태양은 -x 쪽에 있다. 지구본 뒤의 위성은 지구 그림자에 들어가 거의 보이지 않게 된다
   float sunlight(vec3 w) {
     return mix(1.0, 0.3, step(0.0, w.x) * (1.0 - smoothstep(0.97, 1.0, length(w.yz) / uGlobe)));
   }
 `;
 
-/** A strip of short segments, drawn once per satellite. x runs from 0 at the satellite to 1 at the end of its trail. */
+/** 짧은 선분을 이은 띠. 위성마다 한 번씩 그린다. x는 위성에서 0, 궤적 끝에서 1이다. */
 function trailGeometry(segments: number) {
   const geo = new THREE.InstancedBufferGeometry();
   const x = new Float32Array(segments * 6);
@@ -51,12 +51,12 @@ function trailGeometry(segments: number) {
 }
 
 /**
- * Every Starlink satellite in the catalogue, one point and a trail each, at its true height above the globe.
- * Positions are worked out for the moment of loading and then run on, sped up, on the GPU. The orbits are taken as
- * circles, which is right to a few kilometres. Satellites also steer, so the file ages: see scripts/pack-starlink.mjs.
+ * 목록에 있는 모든 스타링크 위성. 지구본 위 실제 높이에 점과 궤적을 하나씩 그린다.
+ * 불러온 순간의 위치를 계산한 뒤 GPU에서 빠르게 움직인다. 궤도는 원으로 보며 오차는 몇 km다.
+ * 위성이 스스로 궤도를 바꾸기도 하므로 파일은 점점 낡는다. scripts/pack-starlink.mjs를 참고한다.
  */
 export function createStarlink(pixelRatio: number) {
-  // x toward the March equinox, y toward the north pole; hangs from the Earth's tilted axis but does not spin with it
+  // x는 춘분점, y는 북극 방향. 지구의 기울어진 자전축에 달리지만 함께 돌지는 않는다
   const group = new THREE.Group();
   group.visible = false;
   const seconds = { value: 0 };
@@ -135,13 +135,13 @@ export function createStarlink(pixelRatio: number) {
   const trailGeo = trailGeometry(7);
   const trailMat = trailMaterial(0x9cc4ea, TRAIL, 0.27);
   const trails = new THREE.LineSegments(trailGeo, trailMat);
-  // the picked satellite shows its whole lap
+  // 고른 위성은 한 바퀴 전체를 보여 준다
   const lapGeo = trailGeometry(180);
   const lapMat = trailMaterial(0xffc46b, TAU, 1.6);
   const lap = new THREE.LineSegments(lapGeo, lapMat);
   lap.visible = false;
 
-  // over the cloud and air shells, which do not write depth
+  // 깊이를 기록하지 않는 구름과 대기 껍질 위에 그린다
   [trails, points, lap].forEach((o, i) => {
     o.frustumCulled = false;
     o.renderOrder = 5 + i;
@@ -173,9 +173,9 @@ export function createStarlink(pixelRatio: number) {
         for (let k = 0; k < count; k++) {
           const at = k * 6;
           const incl = (raw[at] / 65535) * Math.PI;
-          const n = 11 + (raw[at + 3] / 65535) * 6; // turns a day
+          const n = 11 + (raw[at + 3] / 65535) * 6; // 하루 공전 횟수
           const km = Math.cbrt(398600.4418 / ((n * TAU) / 86400) ** 2);
-          // the Earth's bulge slowly swings every orbit round (J2)
+          // 지구가 불룩한 모양이라 모든 궤도가 천천히 돌아간다(J2)
           const bulge = 1.08263e-3 * (EARTH_KM / km) ** 2 * n * TAU;
           const c = Math.cos(incl);
           orbit[k * 3] = incl;
@@ -207,7 +207,7 @@ export function createStarlink(pixelRatio: number) {
         state = 'ready';
       })
       .catch(() => {
-        // coming close again tries once more
+        // 다시 가까이 오면 한 번 더 시도한다
         state = 'idle';
         if (!disposed) console.warn('[scene] the Starlink orbits could not be loaded');
       });
@@ -234,7 +234,7 @@ export function createStarlink(pixelRatio: number) {
       .multiplyScalar(height[k]);
   };
 
-  /** Whether the globe stands between the eye and a point, both in the group's own frame. */
+  /** 눈과 어떤 점 사이를 지구본이 가리는지 여부. 둘 다 그룹의 좌표계 기준이다. */
   const hidden = (p: THREE.Vector3) => {
     const dx = p.x - eye.x;
     const dy = p.y - eye.y;
@@ -248,14 +248,14 @@ export function createStarlink(pixelRatio: number) {
   let wanted = false;
   return {
     group,
-    /** `distance` is how far the camera is from the Earth. */
+    /** `distance`는 카메라와 지구 사이의 거리다. */
     update(dt: number, distance: number, globeRadius: number) {
       const on = distance < SEEN_FROM;
       if (on && !wanted && state === 'idle') load();
       wanted = on;
       if (!asked) picked = -1;
       asked = false;
-      // a picked satellite slows to its real speed, so there is time to read about it
+      // 고른 위성은 실제 속도로 느려져서 설명을 읽을 시간이 생긴다
       pace += ((picked >= 0 ? 1 / ORBIT_LAPSE : 1) - pace) * Math.min(1, dt * 8);
       seconds.value += dt * pace;
       globe.value = globeRadius;
@@ -264,7 +264,7 @@ export function createStarlink(pixelRatio: number) {
       group.visible = fade.value > 0.01;
       lap.visible = picked >= 0;
     },
-    /** The satellite under the pointer, if any. Call it every frame the pointer could be over one. */
+    /** 포인터 아래에 있는 위성. 없을 수도 있다. 포인터가 위성 위에 있을 수 있는 동안 매 프레임 호출한다. */
     pick(camera: THREE.Camera, pointer: THREE.Vector2, width: number, viewHeight: number): StarlinkInfo | null {
       if (state !== 'ready' || fade.value < 0.5) return null;
       asked = true;
@@ -278,7 +278,7 @@ export function createStarlink(pixelRatio: number) {
         return p.z > 1 ? Infinity : Math.hypot((p.x - pointer.x) * width, (p.y - pointer.y) * viewHeight) / 2;
       };
       if (picked >= 0 && pixels(picked) > HOLD_PX) picked = -1;
-      // only a moving pointer picks, so one left resting on the globe does not keep catching passers-by
+      // 움직이는 포인터만 위성을 고르므로, 지구본 위에 가만히 둔 포인터에 지나가는 위성이 계속 걸리지 않는다
       if (!lastPointer.equals(pointer)) {
         let best = PICK_PX;
         for (let k = 0; k < count; k++) {
