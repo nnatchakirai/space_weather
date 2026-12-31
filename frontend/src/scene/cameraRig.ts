@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { solarHour } from './astronomy';
 import { parkerPlace } from './parker';
-import { ACE_POS, EARTH_POS, JEJU, SUN_POS } from './scale';
+import { ACE_POS, EARTH_POS, EARTH_RADIUS, JEJU, SUN_POS } from './scale';
 
 export type CameraPreset = 'overview' | 'sun' | 'wind' | 'earth' | 'jeju' | 'parker';
 
@@ -38,6 +38,11 @@ const SHOTS: Record<CameraPreset, Shot> = {
   jeju: { target: EARTH_POS.clone(), offset: v(-0.65, 1.05, 2.3), slide: [-0.16, 0.04], beside: { text: 'right', reach: [0.37, 0.37] }, minDistance: 1 },
 };
 
+/** 이야기에서는 제주 바로 위까지 내려간다. 대상과 카메라 위치는 도는 땅을 따라 매 순간 `overJeju`가 정한다. */
+const JEJU_CLOSE: Shot = { ...SHOTS.jeju, offset: v(0, 0, 0.0155), slide: [-0.18, 0.05], beside: { text: 'right', reach: [0.36, 0.36] }, minDistance: 0.005 };
+/** 바로 위에서 남쪽으로 이만큼(라디안) 비켜서 내려다본다. */
+const JEJU_LEAN = 0.3;
+
 /** 제주가 지구본 가운데에서 자전 시간으로 이 이내에 있게 해, 가장자리와 충분히 떨어뜨린다. */
 const JEJU_REACH = 3.6;
 /** 자정에 이보다 가까우면 지구 뒤로 태양이 화면에 들어온다. */
@@ -65,6 +70,15 @@ const FRAMED_ASPECT = 1.6;
 /** 탐색 중에는 패널이 화면 양쪽을 덮으므로 전체 장면에서 더 물러나는 정도. */
 const EXPLORE_BACK = 1.4;
 const FLIGHT_SECONDS = 3.2;
+/** 지구 전체에서 섬 하나까지 가는 길은 훨씬 멀어서 시간을 더 준다. */
+const DESCENT_SECONDS = 4.6;
+const UPRIGHT = v(0, 1, 0);
+
+/** 지금 제주가 지구 중심에서 어느 쪽에 있는지와, 지구의 북극 방향. */
+export interface JejuPlace {
+  direction: () => THREE.Vector3;
+  pole: THREE.Vector3;
+}
 
 /** 이야기 글의 안쪽 경계(픽셀). 왼쪽 단이 끝나는 곳과 오른쪽 단이 시작하는 곳이다. */
 export type TextEdges = () => { left: number; right: number } | null;
@@ -96,7 +110,7 @@ function frameShot({ slide: [x, y], beside }: Shot, w: number, h: number, edges:
 }
 
 /** 거리가 백 배씩 차이 나는 장면 사이를 날아서 옮겨 간다. */
-export function createCameraRig(camera: THREE.PerspectiveCamera, controls: OrbitControls, clock: () => Date, textEdges: TextEdges) {
+export function createCameraRig(camera: THREE.PerspectiveCamera, controls: OrbitControls, clock: () => Date, textEdges: TextEdges, jeju: JejuPlace) {
   let flight: gsap.core.Tween | null = null;
   const slide = { amount: 1 };
   let left: Framing = { x: 0, y: 0, zoom: 1 };
@@ -108,6 +122,20 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
   let current: CameraPreset = 'overview';
   let exploring = false;
   controls.maxDistance = MAX_DISTANCE;
+
+  /** 탐색 중에는 지구본이 빨리 돌아 제주 위에 머물 수 없으므로, 지구 전체가 보이는 거리에 선다. */
+  const closeUp = (p: CameraPreset) => p === 'jeju' && !exploring;
+  const shotOf = (p: CameraPreset) => (closeUp(p) ? JEJU_CLOSE : SHOTS[p]);
+  /** 제주 땅 위의 대상점과, 남쪽으로 비켜선 카메라의 위치. */
+  const overJeju = () => {
+    const up = jeju.direction();
+    const south = jeju.pole.clone().addScaledVector(up, -jeju.pole.dot(up)).normalize().negate();
+    const target = up.clone().multiplyScalar(EARTH_RADIUS).add(EARTH_POS);
+    const eye = up.multiplyScalar(Math.cos(JEJU_LEAN)).addScaledVector(south, Math.sin(JEJU_LEAN));
+    return { target, eye: eye.multiplyScalar(JEJU_CLOSE.offset.length()).add(target) };
+  };
+  /** 제주 가까이에서는 북쪽이 위로 오게 카메라를 세운다. */
+  const level = (share: number) => camera.up.copy(UPRIGHT).lerp(jeju.pole, share).normalize();
 
   const offsetFor = (p: CameraPreset) => {
     const back = p === 'overview' ? Math.max(1, FRAMED_ASPECT / camera.aspect) * (exploring ? EXPLORE_BACK : 1) : 1;
@@ -123,11 +151,12 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
     zoom: left.zoom + (goal.zoom - left.zoom) * gone,
   });
   const reframe = () => {
-    goal = frameShot(SHOTS[current], view.w, view.h, textEdges());
+    goal = frameShot(shotOf(current), view.w, view.h, textEdges());
   };
 
   const cut = (p: CameraPreset) => {
     current = p;
+    level(0);
     const shot = SHOTS[p];
     controls.target.copy(shot.target);
     camera.position.copy(shot.target).add(offsetFor(p));
@@ -137,13 +166,59 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
     controls.update();
   };
 
+  /** 지구 표면을 뚫지 않도록, 지구 중심에서 본 방향과 땅에서의 높이로 나누어 오르내린다. */
+  const climb = (p: CameraPreset, shot: Shot) => {
+    const landing = closeUp(p);
+    const fromTarget = controls.target.clone();
+    const from = new THREE.Spherical().setFromVector3(camera.position.clone().sub(EARTH_POS));
+    const h0 = Math.max(from.radius - EARTH_RADIUS, 0.004);
+    const up0 = camera.up.clone();
+    const still = landing ? null : { target: shot.target, eye: shot.target.clone().add(offsetFor(p)) };
+    const to = new THREE.Spherical();
+    const run = { t: 0 };
+    controls.minDistance = 0;
+    const finish = () => {
+      controls.minDistance = shot.minDistance;
+    };
+    flight = gsap.to(run, {
+      t: 1,
+      duration: landing ? DESCENT_SECONDS : FLIGHT_SECONDS,
+      // 떠날 때는 바로 솟아올라, 땅이 발밑에서 미끄러져 나가 바다만 보이는 순간을 줄인다
+      ease: landing ? 'power2.inOut' : 'power2.out',
+      onUpdate: () => {
+        const { t } = run;
+        const end = still ?? overJeju();
+        to.setFromVector3(end.eye.clone().sub(EARTH_POS));
+        const h1 = to.radius - EARTH_RADIUS;
+        const h = h0 * Math.pow(h1 / h0, t);
+        const s = Math.abs(h1 - h0) > 1e-6 ? (h - h0) / (h1 - h0) : t;
+        const swing = Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+        camera.position
+          .setFromSphericalCoords(EARTH_RADIUS + h, from.phi + (to.phi - from.phi) * s, from.theta + swing * s)
+          .add(EARTH_POS);
+        controls.target.lerpVectors(fromTarget, end.target, s);
+        camera.up.copy(up0).lerp(landing ? jeju.pole : UPRIGHT, s).normalize();
+        gone = t;
+      },
+      onComplete: finish,
+      onInterrupt: finish,
+    });
+  };
+
   const flyTo = (p: CameraPreset) => {
     cancel();
+    // 제주 가까이에 있거나 그리로 가는 길이면 땅을 피해 오르내린다
+    const nearGround = camera.position.distanceTo(EARTH_POS) < EARTH_RADIUS * 2;
     left = framing();
     gone = 0;
     current = p;
     reframe();
-    const shot = SHOTS[p];
+    const shot = shotOf(p);
+    if (closeUp(p) || nearGround) {
+      climb(p, shot);
+      return;
+    }
+    const up0 = camera.up.clone();
     const fromTarget = controls.target.clone();
     const fromOffset = camera.position.clone().sub(fromTarget);
     const toOffset = offsetFor(p);
@@ -170,6 +245,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
         controls.target.lerpVectors(fromTarget, shot.target, s);
         dir.setFromSphericalCoords(1, from.phi + (to.phi - from.phi) * t, from.theta + swing * t);
         camera.position.copy(controls.target).addScaledVector(dir, d);
+        camera.up.copy(up0).lerp(UPRIGHT, t).normalize();
         gone = t;
       },
       onComplete: () => {
@@ -196,13 +272,21 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
     setCentred(on: boolean) {
       if (on !== exploring) {
         exploring = on;
-        if (current === 'overview') flyTo('overview');
+        if (current === 'overview' || current === 'jeju') flyTo(current);
       }
       reframe();
       slideTween?.kill();
       slideTween = gsap.to(slide, { amount: on ? 0 : 1, duration: 0.8, ease: 'power2.inOut' });
     },
     update() {
+      // 내려앉은 뒤에도 지구는 계속 자전하므로 땅을 따라간다
+      if (closeUp(current) && !flight?.isActive()) {
+        const { target, eye } = overJeju();
+        controls.target.copy(target);
+        camera.position.copy(eye);
+        level(1);
+        camera.lookAt(target);
+      }
       const d = camera.position.distanceTo(controls.target);
       camera.near = Math.max(0.004, d * 0.02);
       camera.far = 400;

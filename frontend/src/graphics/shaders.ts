@@ -408,6 +408,11 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
       uAxis: { value: new THREE.Vector3(0, 1, 0) },
       uSunPos: { value: new THREE.Vector3() },
       uStormMix: { value: 0 },
+      uJeju: { value: null },
+      // 제주 사진의 범위. uv 단위의 왼쪽 아래(xy)와 크기(zw)
+      uJejuBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+      // 카메라가 제주에 다가간 정도(0~1)
+      uClose: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -422,6 +427,9 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform sampler2D uJeju;
+      uniform vec4 uJejuBox;
+      uniform float uClose;
       uniform sampler2D uDay;
       uniform sampler2D uNight;
       uniform sampler2D uNormal;
@@ -471,14 +479,25 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
 
         vec3 color = mix(night, lit, day);
 
+        // 제주에 다가가면 위성사진이 드러난다. 가장자리는 주변 바다로 녹아든다
+        vec2 at = (vUv - uJejuBox.xy) / uJejuBox.zw;
+        vec2 inset = smoothstep(vec2(0.0), vec2(0.16), at) * smoothstep(vec2(0.0), vec2(0.16), 1.0 - at);
+        vec3 near = mix(ground, texture2D(uJeju, clamp(at, 0.0, 1.0)).rgb, inset.x * inset.y);
+        // 가까이서는 바다가 화면을 채우므로, 우주의 어둠과 이어지도록 깊고 차분한 색으로 낮춘다
+        float deep = smoothstep(0.02, 0.12, near.b - max(near.r, near.g));
+        near = mix(near, vec3(0.003, 0.014, 0.026) + near * vec3(0.1, 0.13, 0.1), deep);
+        // 사진은 맑은 낮에 찍은 것이므로, 밤이어도 제주 둘레만 낮처럼 밝힌다
+        float pool = uClose * (1.0 - smoothstep(2.0, 11.0, length(at - 0.5)));
+        color = mix(color, near * 1.15, pool);
+
         // 낮 쪽 가장자리의 얇은 레일리 산란 빛. 낮과 밤의 경계를 지나며 따뜻한 색이 된다
         // 반올림 때문에 단위 벡터 둘의 내적이 1을 넘을 수 있고, 음수에 pow()를 쓰면 숫자가 아닌 값(NaN)이 된다.
         // 그런 픽셀이 하나만 있어도 블룸이 퍼뜨려 화면 전체에 검은 사각형이 생긴다.
         float rim = pow(clamp(1.0 - dot(G, V), 0.0, 1.0), 3.2);
         vec3 sky = mix(vec3(0.3, 0.58, 1.0), vec3(1.0, 0.55, 0.4), uStormMix);
         float twilight = smoothstep(-0.2, 0.05, sun) * (1.0 - smoothstep(0.05, 0.35, sun));
-        color += sky * rim * (0.05 + 0.95 * day) * 0.6;
-        color += vec3(1.0, 0.45, 0.2) * twilight * (0.035 + rim * 0.3);
+        color += sky * rim * (0.05 + 0.95 * day) * 0.6 * (1.0 - pool);
+        color += vec3(1.0, 0.45, 0.2) * twilight * (0.035 + rim * 0.3) * (1.0 - pool);
 
         gl_FragColor = vec4(color, 1.0);
       }
@@ -492,6 +511,8 @@ export function createCloudMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uClouds: { value: null },
       uSunPos: { value: new THREE.Vector3() },
+      // 제주에 다가가면 카메라 앞의 구름을 걷는다
+      uClose: { value: 0 },
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -508,6 +529,7 @@ export function createCloudMaterial(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform sampler2D uClouds;
       uniform vec3 uSunPos;
+      uniform float uClose;
       varying vec2 vUv;
       varying vec3 vNormalW;
       varying vec3 vPosW;
@@ -518,7 +540,7 @@ export function createCloudMaterial(): THREE.ShaderMaterial {
         float day = smoothstep(-0.1, 0.25, sun);
         vec3 tint = mix(vec3(1.0, 0.62, 0.4), vec3(1.0, 0.99, 0.97), smoothstep(0.0, 0.35, sun));
         vec3 color = tint * (0.02 + 1.1 * max(sun, 0.0) + 0.1 * day);
-        gl_FragColor = vec4(color, cover * mix(0.22, 0.92, day));
+        gl_FragColor = vec4(color, cover * mix(0.22, 0.92, day) * (1.0 - uClose));
       }
     `,
     transparent: true,

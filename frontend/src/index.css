@@ -243,6 +243,9 @@ a:hover { text-decoration-color: var(--color-accent); }
 .jeju-total strong { font-size: var(--text-fig-s); font-weight: var(--display-weight); font-stretch: var(--display-stretch); letter-spacing: -0.03em; color: var(--color-ink); }
 .jeju-axes { display: flex; flex-wrap: wrap; gap: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
 .jeju-axes b { font-weight: 500; color: var(--color-ink); }
+.jeju-photo { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; filter: saturate(0.7) brightness(0.8); }
+/* 3D에서는 장면이 제주까지 내려가므로 사진을 따로 두지 않는다 */
+.has-3d .jeju-photo { display: none; }
 
 /* 영향: 전체 너비를 쓰고, 분야는 가는 선으로 나눈 줄로 둔다 */
 .j-impact { align-items: stretch; justify-content: space-between; gap: var(--space-2xl); padding-bottom: 0; }

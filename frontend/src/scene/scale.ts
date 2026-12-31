@@ -16,6 +16,8 @@ export const SUN_RADIUS = 12;
 export const EARTH_RADIUS = 0.7;
 /** 제주 지자기 관측소(한림읍 귀덕로 198-6, 우주환경센터)의 북위와 동경(도). */
 export const JEJU = { lat: 33.43, lon: 126.3 };
+/** 제주 위성사진(jeju.webp)이 덮는 범위(도). 한가운데가 섬의 중심이다. */
+export const JEJU_PHOTO = { west: 125.95, south: 32.87, east: 127.15, north: 33.87 };
 export const SUN_POS = new THREE.Vector3(-62, 0, 0);
 export const EARTH_POS = new THREE.Vector3(0, 0, 0);
 export const ACE_POS = new THREE.Vector3(-6.6, 0.4, 0.6);

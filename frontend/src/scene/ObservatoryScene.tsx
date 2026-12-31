@@ -36,6 +36,7 @@ import {
   EARTH_SCALE,
   GEO_ORBIT,
   JEJU,
+  JEJU_PHOTO,
   magnetopauseScale,
   NPP_ORBIT,
   SUN_MODEL_RADIUS,
@@ -165,7 +166,15 @@ export function ObservatoryScene({
       return onLeft?.width && onRight?.width ? { left: onLeft.right, right: onRight.left } : null;
     };
     const cameraNow = () => (interactiveRef.current ? sceneNow() : new Date());
-    const rig = createCameraRig(camera, controls, cameraNow, textEdges);
+    const today = new Date();
+    const pole = earthPole(today);
+    const axisTilt = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), pole);
+    const jejuCentre = latLonToVec3((JEJU_PHOTO.south + JEJU_PHOTO.north) / 2, (JEJU_PHOTO.west + JEJU_PHOTO.east) / 2, 1);
+    const spinAxis = new THREE.Vector3(0, 1, 0);
+    /** 지금 이 순간 지구 중심에서 본 제주 방향. */
+    const jejuDirection = () =>
+      jejuCentre.clone().applyAxisAngle(spinAxis, earthSpin(cameraNow())).applyQuaternion(axisTilt);
+    const rig = createCameraRig(camera, controls, cameraNow, textEdges, { direction: jejuDirection, pole });
     rig.resize(width, height);
     rig.cut('overview');
 
@@ -206,7 +215,6 @@ export function ObservatoryScene({
     const interactables: THREE.Object3D[] = [];
 
     // --- 태양 그룹 (GLSL 3D 심플렉스 노이즈 광구 + TubeGeometry 플레어) ---
-    const today = new Date();
     const sunGroup = new THREE.Group();
     sunGroup.position.copy(SUN_POS);
     sunGroup.scale.setScalar(SUN_SCALE);
@@ -283,9 +291,8 @@ export function ObservatoryScene({
 
     // 지구와 함께 돌거나 적도나 극 위를 도는 것은 모두 기울어진 자전축에 단다.
     // 자기권계면은 earthGroup에 남긴다. 그 모양은 자전축이 아니라 태양풍이 정한다.
-    const pole = earthPole(today);
     const earthAxis = new THREE.Group();
-    earthAxis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pole);
+    earthAxis.quaternion.copy(axisTilt);
     earthGroup.add(earthAxis);
 
     const earthSpinner = new THREE.Group();
@@ -294,6 +301,12 @@ export function ObservatoryScene({
     const earthMat = createEarthMaterial();
     earthMat.uniforms.uSunPos.value.copy(sunGroup.position);
     earthMat.uniforms.uAxis.value.copy(pole);
+    earthMat.uniforms.uJejuBox.value.set(
+      (JEJU_PHOTO.west + 180) / 360,
+      (JEJU_PHOTO.south + 90) / 180,
+      (JEJU_PHOTO.east - JEJU_PHOTO.west) / 360,
+      (JEJU_PHOTO.north - JEJU_PHOTO.south) / 180
+    );
     const earthMesh = new THREE.Mesh(
       new THREE.SphereGeometry(2.15, 128, 96),
       earthMat
@@ -315,6 +328,7 @@ export function ObservatoryScene({
         { uniforms: [earthMat.uniforms.uNormal], file: 'earth-normal.webp', flat: [128, 128, 255] },
         { uniforms: [earthMat.uniforms.uWater], file: 'earth-water.webp', flat: [0, 0, 0] },
         { uniforms: [earthMat.uniforms.uClouds, cloudMat.uniforms.uClouds], file: 'earth-clouds.webp', flat: [0, 0, 0] },
+        { uniforms: [earthMat.uniforms.uJeju], file: 'jeju.webp', flat: [28, 70, 127], srgb: true },
         { uniforms: [sunShaderMat.uniforms.uSurface], file: 'sun-surface.webp', flat: [128, 128, 128] },
       ],
       Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -354,6 +368,7 @@ export function ObservatoryScene({
 
     // 지구본은 지금 실제 방향으로 서 있으므로, 낮과 밤이 실제와 같은 곳에 생긴다
     let cloudDrift = 0;
+    const jejuSeen = new THREE.Vector3();
 
     // 자기극을 둘러싼 오로라 타원. 아래쪽 가장자리로 선 단위 고리이며, 매 프레임 Kp에 따라 크기를 정한다
     const magneticPole = latLonToVec3(MAGNETIC_POLE.lat, MAGNETIC_POLE.lon, 1);
@@ -567,12 +582,13 @@ export function ObservatoryScene({
 
       // 회전
       // 지구 단계와 탐색에서는 지구본이 빨리 돌고, 이야기의 다른 단계에서는 실제 시각을 보여 준다.
-      // 실제 시각으로 돌아갈 때는 가까운 쪽으로 돈다.
+      // 실제 시각으로 돌아갈 때는 가까운 쪽으로 돈다. 제주에 내려앉기 전에 끝나도록 마지막은 일정한 속도로 맞춘다.
       const turning = interactiveRef.current || presetRef.current === 'earth';
       if (turning) ahead = (ahead + dt * (TIME_LAPSE - 1)) % 86400;
       else {
         if (ahead > 43200) ahead -= 86400;
         ahead *= Math.exp(-dt * 2.5);
+        ahead -= Math.sign(ahead) * Math.min(Math.abs(ahead), dt * 600);
       }
       earthSpinner.rotation.y = earthSpin(sceneNow());
       sunTurn.update(dt);
@@ -585,7 +601,6 @@ export function ObservatoryScene({
         .applyQuaternion(earthSpinner.quaternion)
         .applyQuaternion(earthAxis.quaternion);
       const jejuPulse = 1 + Math.sin(elapsed * 4) * 0.35;
-      jejuHalo.scale.set(jejuPulse, jejuPulse, 1);
 
       // 우주선
       ace.group.rotateZ(dt * 0.35);
@@ -596,9 +611,22 @@ export function ObservatoryScene({
 
       controls.update();
       rig.update();
+      // 제주에 다가가면 핀은 화면에서 같은 크기를 지키며 땅으로 내려앉고, 위성사진이 드러난다
+      const jejuDistance = jejuHit.getWorldPosition(jejuSeen).distanceTo(camera.position);
+      const pinScale = Math.min(1, jejuDistance / 1.9);
+      const pinHeight = EARTH_MODEL_RADIUS + 0.03 * pinScale * pinScale;
+      jejuPin.position.copy(jejuPos).setLength(pinHeight);
+      jejuHit.position.copy(jejuPin.position);
+      jejuHalo.position.copy(jejuPos).setLength(pinHeight + 0.03 * pinScale * pinScale);
+      jejuPin.scale.setScalar(pinScale);
+      jejuHit.scale.setScalar(pinScale);
+      jejuHalo.scale.set(jejuPulse * pinScale, jejuPulse * pinScale, 1);
+      const close = 1 - THREE.MathUtils.smoothstep(jejuDistance, 0.05, 0.6);
+      earthMat.uniforms.uClose.value = close;
+      cloudMat.uniforms.uClose.value = close;
       const farOut = THREE.MathUtils.smoothstep(camera.position.distanceTo(EARTH_POS), 12, 50);
       // 멀리서 보면 선이 몇 픽셀에 몰려 지구를 가린다
-      fieldLineMat.uniforms.uOpacity.value = 1 - farOut * 0.75;
+      fieldLineMat.uniforms.uOpacity.value = (1 - farOut * 0.75) * (1 - close);
       probe.group.visible = probePath.line.visible = interactiveRef.current;
       // 지구 근처의 작은 깜짝 요소 둘. 따로 알리지 않으며, 위성은 마우스를 올리면 무엇인지 알려 준다.
       const earthDistance = camera.position.distanceTo(EARTH_POS);
