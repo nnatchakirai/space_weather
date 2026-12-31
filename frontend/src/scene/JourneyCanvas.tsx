@@ -53,7 +53,7 @@ function smoothstep(edge0: number, edge1: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-const JEJU_LONLAT: [number, number] = [126.53, 33.49];
+const JEJU_LONLAT: [number, number] = [126.3, 33.43];
 
 export function JourneyCanvas({ snapshot, scrollProgress, onHoverSpot }: JourneyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);

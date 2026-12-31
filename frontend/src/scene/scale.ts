@@ -14,8 +14,8 @@ import * as THREE from 'three';
  */
 export const SUN_RADIUS = 12;
 export const EARTH_RADIUS = 0.7;
-/** 제주 지자기 관측소의 북위와 동경(도). */
-export const JEJU = { lat: 33.49, lon: 126.53 };
+/** 제주 지자기 관측소(한림읍 귀덕로 198-6, 우주환경센터)의 북위와 동경(도). */
+export const JEJU = { lat: 33.43, lon: 126.3 };
 export const SUN_POS = new THREE.Vector3(-62, 0, 0);
 export const EARTH_POS = new THREE.Vector3(0, 0, 0);
 export const ACE_POS = new THREE.Vector3(-6.6, 0.4, 0.6);

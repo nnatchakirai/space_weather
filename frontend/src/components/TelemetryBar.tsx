@@ -48,7 +48,7 @@ export function TelemetryBar({ snapshot, lang }: TelemetryBarProps) {
       <div className="tel-item">
         <span>{snapshot.sourceStatus}</span>
         <strong className="measure">{fetchedTime}</strong>
-        <small className="measure">33.49°N 126.53°E</small>
+        <small className="measure">33.43°N 126.30°E</small>
       </div>
     </footer>
   );
