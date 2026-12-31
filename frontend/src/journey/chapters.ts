@@ -1,10 +1,10 @@
 import type { CameraPreset } from '../scene/ObservatoryScene';
 
-/** The journey runs in this order; ids match the section ids and the URL hash. */
+/** 여정은 이 순서로 진행된다. id는 섹션 id와 주소의 해시와 같다. */
 export const CHAPTER_IDS = ['hero', 'sun', 'wind', 'earth', 'impact'] as const;
 export type ChapterId = (typeof CHAPTER_IDS)[number];
 
-/** Where the 3D camera sits while a chapter is on screen. */
+/** 단계가 화면에 있는 동안 3D 카메라가 있을 곳. */
 export function chapterToPreset(chapter: ChapterId, atJeju: boolean): CameraPreset {
   switch (chapter) {
     case 'sun':

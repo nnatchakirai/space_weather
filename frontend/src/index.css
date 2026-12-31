@@ -5,7 +5,7 @@
 @import url("./tokens.css");
 @import url("./base.css");
 
-/* ========== SHARED ========== */
+/* ========== 공통 ========== */
 button { cursor: pointer; border: 0; background: none; color: inherit; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -29,7 +29,7 @@ h3 { font-weight: 500; }
 
 a:hover { text-decoration-color: var(--color-accent); }
 
-/* ========== TOP NAVIGATION ========== */
+/* ========== 상단 메뉴 ========== */
 .top-nav {
   position: fixed;
   inset: 0 0 auto 0;
@@ -92,11 +92,11 @@ a:hover { text-decoration-color: var(--color-accent); }
 .ctrl-btn:active:not(:disabled) { background: var(--color-rule); }
 .ctrl-btn--icon { padding-inline: 0; width: var(--hit); }
 
-/* ========== LOADING ========== */
+/* ========== 불러오는 중 ========== */
 .loading-screen {
   position: fixed;
   inset: 0;
-  /* over the journey, under the nav */
+  /* 여정 위, 상단 메뉴 아래 */
   z-index: calc(var(--z-sticky) + 1);
   background: var(--color-paper);
   display: flex;
@@ -106,7 +106,7 @@ a:hover { text-decoration-color: var(--color-accent); }
   gap: var(--space-lg);
   padding: var(--space-2xl) max(var(--gutter), calc((100% - var(--container)) / 2 + var(--gutter)));
 }
-/* the words go first, then the dark lifts, so they never sit on top of the headline behind */
+/* 글자가 먼저 사라지고 어둠이 걷히므로, 뒤의 제목과 글자가 겹치지 않는다 */
 .loading-screen > * { transition: opacity 500ms var(--ease-in-out); }
 .loading-screen.is-leaving > * { opacity: 0; }
 .loading-screen.is-leaving { opacity: 0; pointer-events: none; transition: opacity 900ms var(--ease-in-out) 400ms; }
@@ -114,7 +114,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .loading-screen:lang(ja) :is(h1, .loading-tribute) { word-break: auto-phrase; }
 .loading-tribute { font-size: var(--text-lg); color: var(--color-ink-2); word-break: keep-all; }
 .loading-status { margin-top: var(--space-md); display: flex; align-items: center; gap: var(--space-md); }
-/* the wind Parker predicted: it leaves the Sun and reaches the Earth */
+/* 파커가 예측한 바람: 태양을 떠나 지구에 닿는다 */
 .loader-bar { width: 120px; height: 2px; background: var(--color-rule-2); overflow: hidden; }
 .loader-bar::after { content: ""; display: block; width: 100%; height: 100%; background: linear-gradient(90deg, var(--photosphere), var(--magnetosphere)); transform-origin: left center; animation: sweep 1.1s var(--ease-in-out) infinite; }
 .loading-status p { font-size: var(--text-sm); color: var(--color-muted); }
@@ -122,7 +122,7 @@ a:hover { text-decoration-color: var(--color-accent); }
   .loader-bar::after { animation: none; }
 }
 
-/* ========== BUTTONS: a solid azure rectangle beside an outlined one ========== */
+/* ========== 버튼: 하늘색으로 채운 사각형과 테두리만 있는 사각형 ========== */
 .btn-primary,
 .btn-secondary {
   display: inline-flex;
@@ -145,7 +145,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .btn-primary:active,
 .btn-secondary:active { transform: translateY(1px); }
 
-/* ========== CHARTS ========== */
+/* ========== 그래프 ========== */
 .chart-section { padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
 .chart-title { font-size: var(--text-sm); font-weight: 500; color: var(--color-muted); margin-bottom: var(--space-sm); }
 .dual-bar__legend { display: flex; gap: var(--space-md); font-size: var(--text-xs); color: var(--color-muted); margin-bottom: var(--space-xs); }
@@ -159,7 +159,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .sparkline-svg { width: 100%; height: 68px; }
 .sparkline-meta { display: flex; justify-content: space-between; font-size: var(--text-xs); color: var(--color-muted); margin-top: var(--space-2xs); }
 
-/* ========== VIEW 1: JOURNEY ========== */
+/* ========== 화면 1: 여정 ========== */
 .journey-root { position: relative; min-height: 100dvh; width: 100%; }
 .journey-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: var(--z-base); pointer-events: none; }
 .journey-sections { position: relative; z-index: var(--z-raised); max-width: var(--container); margin-inline: auto; }
@@ -174,7 +174,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .j-section.align-right { align-items: flex-end; }
 .j-section.align-left { align-items: flex-start; }
 
-/* Hero: one centred column in the gap between the Sun and the Earth, the telemetry resting at the base */
+/* 첫 화면: 태양과 지구 사이에 가운데 정렬한 한 단을 두고, 측정값은 아래에 놓는다 */
 .j-hero { justify-content: space-between; padding: var(--nav-height) var(--space-lg) var(--space-lg); }
 .hero-core {
   flex: 1;
@@ -204,7 +204,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .telemetry-label { font-size: var(--text-sm); color: var(--color-muted); }
 .hero-foot { display: flex; justify-content: space-between; gap: var(--space-md); font-size: var(--text-xs); color: var(--color-muted); }
 
-/* Chapter sheets: stepped lightness, square, no outline */
+/* 단계별 글판: 밝기를 단계로 나누고, 각지게, 테두리 없이 */
 .instrument-sheet { width: min(560px, 100%); background: var(--color-paper-2); box-shadow: var(--shadow-card); padding: var(--space-xl); display: flex; flex-direction: column; gap: var(--space-lg); }
 .sheet-head { display: flex; flex-direction: column; gap: var(--space-sm); }
 .chapter-title { font-size: var(--text-section); }
@@ -212,7 +212,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .micro-hint { font-size: var(--text-sm); color: var(--color-muted); }
 .empty-note { font-size: var(--text-sm); color: var(--color-muted); padding-block: var(--space-sm); }
 
-/* A figure as the statement: the count of active regions */
+/* 숫자가 곧 메시지: 활동 영역의 개수 */
 .stat-pair { display: flex; flex-direction: column; gap: var(--space-xs); padding-block: var(--space-md); border-block: var(--rule-hair) solid var(--color-rule); }
 .stat-pair span { font-size: var(--text-sm); color: var(--color-muted); order: 2; }
 .stat-pair strong { font-variant-numeric: tabular-nums; font-size: var(--text-fig); font-weight: var(--display-weight); font-stretch: var(--display-stretch); line-height: 0.9; letter-spacing: -0.03em; color: var(--color-ink); order: 1; }
@@ -228,7 +228,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .prob-strip__vals { display: flex; gap: var(--space-md); color: var(--color-ink); }
 .prob-strip__vals strong { font-weight: 500; }
 
-/* Solar wind: the speed is the figure, density and temperature sit beside it */
+/* 태양풍: 속도를 큰 숫자로 두고 밀도와 온도를 옆에 놓는다 */
 .kpi-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md) var(--space-lg); padding-block: var(--space-md); border-block: var(--rule-hair) solid var(--color-rule); }
 .kpi-cell { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: var(--space-xs); }
 .kpi-cell span { grid-column: 1 / -1; font-size: var(--text-sm); color: var(--color-muted); margin-bottom: var(--space-2xs); }
@@ -244,7 +244,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .jeju-axes { display: flex; flex-wrap: wrap; gap: var(--space-md); font-size: var(--text-sm); color: var(--color-muted); }
 .jeju-axes b { font-weight: 500; color: var(--color-ink); }
 
-/* Impact: full width, the sectors as hairline rows */
+/* 영향: 전체 너비를 쓰고, 분야는 가는 선으로 나눈 줄로 둔다 */
 .j-impact { align-items: stretch; justify-content: space-between; gap: var(--space-2xl); padding-bottom: 0; }
 .impact-sheet { width: 100%; background: var(--color-paper-2); box-shadow: var(--shadow-card); padding: var(--space-xl); display: flex; flex-direction: column; gap: var(--space-xl); }
 .impact-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-md); }
@@ -279,7 +279,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .outlook-head .chart-title { margin-bottom: 0; }
 .outlook-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); }
 
-/* Footer: the wordmark over the source lines */
+/* 바닥글: 출처 줄 위에 로고 글자 */
 .site-footer { padding: var(--space-2xl) 0 var(--space-xl); display: flex; flex-direction: column; gap: var(--space-md); }
 .site-footer__mast { font-size: var(--text-fig-s); font-weight: var(--display-weight); font-stretch: var(--display-stretch); color: var(--color-ink); }
 .site-footer__lines { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); font-size: var(--text-sm); color: var(--color-muted); }
@@ -289,7 +289,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .spot-tooltip__head { display: flex; align-items: center; gap: var(--space-xs); color: var(--color-ink); }
 .spot-tooltip__meta { display: flex; gap: var(--space-sm); color: var(--color-ink-2); margin-top: var(--space-2xs); }
 
-/* ========== VIEW 2: OBSERVATORY, docked panels around one stage ========== */
+/* ========== 화면 2: 관측소, 한 무대를 둘러싼 고정 패널 ========== */
 .observatory-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .body-labels, .rail-stop__text { text-shadow: 0 0 8px var(--void), 0 0 3px var(--void); }
 .body-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -302,7 +302,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .body-label:is(.is-ace, .is-parker)::after { content: ""; position: absolute; left: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-ink); }
 .body-label.is-up strong { top: -70px; }
 .body-label.is-up span { top: -48px; }
-/* satellites carry a name only, so it sits right on the line */
+/* 위성은 이름만 있으므로 선 바로 위에 놓는다 */
 .body-label:is(.is-goes, .is-npp, .is-iss, .is-hubble, .is-parker) strong { top: -50px; font-size: var(--text-sm); }
 
 .sim-banner { position: fixed; top: calc(var(--nav-height) + var(--space-sm)); left: 50%; transform: translateX(-50%); z-index: var(--z-sticky); display: inline-flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-md); background: var(--color-severe-wash); font-size: var(--text-sm); font-weight: 500; color: var(--color-level-severe); white-space: nowrap; }
@@ -356,7 +356,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 .obs-tooltip__metric { margin-top: var(--space-xs); font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); }
 .webgl-fallback { height: 100%; display: flex; align-items: center; justify-content: center; color: var(--color-muted); }
 
-/* ========== MOTION ========== */
+/* ========== 움직임 ========== */
 @keyframes settle { from { opacity: 0.6; } }
 @keyframes sweep {
   0% { transform: translateX(-100%) scaleX(0.4); }
@@ -366,7 +366,7 @@ a:hover { text-decoration-color: var(--color-accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin { animation: spin 0.9s linear infinite; }
 
-/* ========== RESPONSIVE ========== */
+/* ========== 반응형 ========== */
 @media (max-width: 1080px) {
   .brand-sub,
   .sse-status { display: none; }
@@ -407,10 +407,10 @@ a:hover { text-decoration-color: var(--color-accent); }
   .tel-item:nth-child(3) { border-left: 0; }
 }
 
-/* ── Unified journey: one fixed 3D stage behind the scroll chapters ─────────── */
+/* ── 통합 여정: 스크롤 단계 뒤에 고정된 하나의 3D 무대 ─────────── */
 .story-stage { position: fixed; inset: 0; z-index: var(--z-base); }
 .unified-root .j-section { padding-bottom: calc(var(--space-xl) + 4.5rem); }
-/* clear of the simulation banner */
+/* 시뮬레이션 안내 띠를 피한다 */
 .unified-root.is-storm .j-section { padding-top: calc(var(--nav-height) + var(--space-xl) + 3rem); }
 .story-telemetry {
   position: fixed;
@@ -426,7 +426,7 @@ a:hover { text-decoration-color: var(--color-accent); }
   .story-telemetry .telemetry-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ── Explore mode: the story steps aside, dock and inspector frame the scene ── */
+/* ── 탐색 모드: 이야기가 물러나고, 이동 버튼과 정보 패널이 장면을 둘러싼다 ── */
 html.is-exploring { overflow: hidden; }
 .unified-root.is-exploring .journey-sections { opacity: 0; pointer-events: none; }
 .unified-root .journey-sections { transition: opacity var(--dur-short) var(--ease-out); }
@@ -438,12 +438,12 @@ html.is-exploring { overflow: hidden; }
   .explore-ui .cam-dock { display: none; }
 }
 
-/* ══════════ Journey design layer ══════════
- * One bold thing: the 3D scene. Text sits straight on it behind a soft scrim, no boxed cards.
- * Headings are Plex at a firm 500; only figures use the wide Mona Sans, so numbers read as instruments.
+/* ══════════ 여정 디자인 ══════════
+ * 주인공은 3D 장면 하나다. 글자는 상자 카드 없이 부드러운 어둠만 깔고 장면 위에 바로 놓는다.
+ * 제목은 Plex의 단단한 500 굵기를 쓴다. 숫자에만 넓은 Mona Sans를 써서 계기판처럼 읽히게 한다.
  */
 html:has(.unified-root) { scroll-padding-top: 0; }
-/* Korean breaks between words, not inside them */
+/* 한국어는 단어 중간이 아니라 단어 사이에서 줄을 바꾼다 */
 :lang(ko) body { word-break: keep-all; overflow-wrap: anywhere; }
 .unified-root h1, .unified-root h2 { font-stretch: 100%; font-weight: 500; line-height: 1.18; }
 .unified-root .measure,
@@ -454,11 +454,11 @@ html:has(.unified-root) { scroll-padding-top: 0; }
 .tel-item strong,
 .ins-dual { font-family: var(--font-figure); }
 
-/* chapters: a scrim from the text's edge instead of a card (the original look).
- * It also fades out at the top and bottom of the section, so while one chapter passes into the next
- * there is no hard seam and the scene is not covered by a section-high slab. */
+/* 단계: 카드 대신 글자 쪽 가장자리에서 시작하는 어둠을 깐다(원래 모습).
+ * 섹션의 위아래에서도 흐려지므로, 한 단계가 다음 단계로 넘어갈 때
+ * 딱딱한 경계가 없고 섹션 높이만 한 판이 장면을 덮지도 않는다. */
 .unified-root .j-section { position: relative; }
-/* the Sun turns with a sideways drag; up and down still scroll the page */
+/* 태양은 옆으로 끌면 돌고, 위아래로 움직이면 그대로 페이지가 스크롤된다 */
 .unified-root #sun { touch-action: pan-y; }
 .can-turn-sun .unified-root #sun { cursor: grab; }
 .is-turning-sun .unified-root #sun { cursor: grabbing; }
@@ -472,7 +472,7 @@ html:has(.unified-root) { scroll-padding-top: 0; }
   inset: 0 calc(50% - 50vw);
   z-index: -1;
   pointer-events: none;
-  /* dense for the whole width of the text, so particles never cross a figure, then gone before the subject */
+  /* 글자 너비 전체는 짙게 해서 입자가 숫자 위를 지나지 않게 하고, 주인공 천체에 닿기 전에 사라지게 한다 */
   --edge: calc(max(0px, 50vw - var(--container) / 2) + var(--gutter));
   background: linear-gradient(var(--from), var(--scrim-text) 0, var(--scrim-text) calc(var(--edge) + var(--text-w)), transparent calc(var(--edge) + var(--text-w) + 9rem));
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--seam), #000 calc(100% - var(--seam)), transparent);
@@ -497,7 +497,7 @@ html:has(.unified-root) { scroll-padding-top: 0; }
 .unified-root .stat-pair strong,
 .unified-root .kpi-cell:first-child strong { color: var(--journey-accent); }
 
-/* hero: the Sun-Earth line holds the upper half, the words and readings the lower one */
+/* 첫 화면: 태양과 지구를 잇는 선이 위쪽 절반, 글자와 측정값이 아래쪽 절반을 차지한다 */
 .unified-root .j-hero { position: relative; padding: calc(50dvh + var(--space-md)) var(--gutter) var(--space-lg); justify-content: flex-end; gap: clamp(var(--space-lg), 5dvh, var(--space-2xl)); }
 .unified-root .j-hero::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none; background: linear-gradient(to top, rgb(4 6 11 / 0.92) 0%, rgb(4 6 11 / 0.8) 40%, transparent 54%); }
 .unified-root .hero-core { flex: 0 0 auto; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: row; align-items: flex-end; justify-content: space-between; gap: var(--space-lg) var(--space-2xl); text-align: left; }
@@ -521,21 +521,21 @@ html:has(.unified-root) { scroll-padding-top: 0; }
 .unified-root .btn-primary { background: var(--journey-accent); color: var(--void); }
 .unified-root .btn-secondary { box-shadow: inset 0 0 0 1px var(--color-rule-2); }
 
-/* impact: the closing chapter keeps a solid ground, it is a reading table, not a view */
+/* 영향: 마지막 단계는 바탕을 불투명하게 둔다. 풍경이 아니라 읽는 표이기 때문이다 */
 .unified-root .impact-sheet { background: rgb(4 6 11 / 0.97); box-shadow: none; border-top: 1px solid var(--journey-accent); }
 .unified-root .summary-col { background: rgb(238 232 221 / 0.04); }
 
-/* bottom readings: thinner, translucent over the scene */
+/* 아래쪽 측정값: 더 얇게, 장면이 비치도록 */
 .story-telemetry .telemetry-bar { background: rgb(4 6 11 / 0.84); backdrop-filter: blur(6px); border-top: 1px solid var(--color-rule); }
 .story-telemetry .tel-item { padding: var(--space-sm) var(--space-lg); }
 .story-telemetry .tel-item strong { font-size: var(--text-md); }
 
-/* distance rail: Sun at the top, Earth at the bottom */
+/* 거리 눈금: 위가 태양, 아래가 지구 */
 .distance-rail { position: fixed; right: var(--space-lg); top: 50%; transform: translateY(-50%); z-index: var(--z-sticky); display: flex; transition: opacity var(--dur-short) var(--ease-out); }
 .distance-rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-lg); position: relative; }
 .distance-rail__line { position: absolute; right: 5px; top: 22px; bottom: 22px; width: 1px; background: var(--color-rule-2); }
 .distance-rail__fill { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--photosphere), var(--magnetosphere)); transform-origin: top; transform: scaleY(var(--rail, 0)); transition: transform var(--dur-long) var(--ease-out); }
-/* the closing sheet runs under the rail, so its label waits for a hover there */
+/* 마지막 글판이 눈금 아래로 지나가므로, 그곳에서는 마우스를 올려야 이름이 보인다 */
 .distance-rail.is-at-impact .rail-stop.is-active:not(:hover, :focus-visible) .rail-stop__text { opacity: 0; }
 .rail-stop { width: 100%; display: flex; align-items: center; flex-direction: row-reverse; gap: var(--space-sm); min-height: var(--hit); text-align: right; color: var(--haze); }
 .rail-stop__mark { position: relative; z-index: 1; width: 11px; height: 11px; border-radius: 50%; background: var(--void); box-shadow: inset 0 0 0 1px var(--color-rule-2); transition: box-shadow var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out); flex-shrink: 0; }
@@ -557,7 +557,7 @@ html:has(.unified-root) { scroll-padding-top: 0; }
   .unified-root .j-section.align-left::before { background: var(--scrim-text-narrow); }
 }
 
-/* Too narrow for the scene and the text side by side: the subject takes the upper part (cameraRig.ts), the text comes below it */
+/* 장면과 글자를 나란히 두기에 좁은 화면: 천체가 위쪽을 쓰고(cameraRig.ts) 글자는 그 아래에 온다 */
 @media (min-width: 781px) and (max-width: 900px) {
   .unified-root .j-section.align-right,
   .unified-root .j-section.align-left { justify-content: flex-start; align-items: stretch; padding-top: 50dvh; }
@@ -568,7 +568,7 @@ html:has(.unified-root) { scroll-padding-top: 0; }
   .unified-root .j-section.align-left::before { background: linear-gradient(to bottom, transparent 38dvh, var(--scrim-text) 50dvh); -webkit-mask-image: none; mask-image: none; }
 }
 
-/* compact controls: short labels on phones, one nav row */
+/* 작은 조작 버튼: 휴대폰에서는 짧은 이름, 메뉴는 한 줄 */
 .label-short { display: none; }
 @media (max-width: 780px) {
   :root { --nav-height: 52px; }
@@ -580,14 +580,14 @@ html:has(.unified-root) { scroll-padding-top: 0; }
   .label-long { display: none; }
   .label-short { display: inline; }
 
-  /* the bottom readings shrink to the two that matter most on the go: wind and tomorrow's storm odds */
+  /* 아래쪽 측정값은 이동 중에 가장 중요한 두 가지, 태양풍과 내일의 폭풍 확률만 남긴다 */
   .story-telemetry .tel-item:nth-child(2),
   .story-telemetry .tel-item:nth-child(4) { display: none; }
   .story-telemetry .tel-item { padding: var(--space-xs) var(--space-md); }
   .story-telemetry .tel-item:nth-child(3) { border-left: var(--rule-hair) solid var(--color-rule); }
   .unified-root .j-section { padding-bottom: calc(var(--space-lg) + 4rem); }
 
-  /* the distance rail becomes a thin progress line under the nav */
+  /* 거리 눈금은 상단 메뉴 아래의 가는 진행 선이 된다 */
   .distance-rail { inset: var(--nav-height) 0 auto 0; transform: none; height: 2px; }
   .distance-rail ol { display: none; }
   .distance-rail__line { inset: 0; width: auto; height: 2px; right: 0; top: 0; bottom: auto; }

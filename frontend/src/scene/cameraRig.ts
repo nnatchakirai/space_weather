@@ -9,44 +9,44 @@ export type CameraPreset = 'overview' | 'sun' | 'wind' | 'earth' | 'jeju' | 'par
 
 interface Shot {
   target: THREE.Vector3;
-  /** Where the camera stands, seen from the target. Its length is the viewing distance. */
+  /** 대상에서 본 카메라의 위치. 길이가 곧 보는 거리다. */
   offset: THREE.Vector3;
-  /** Slides the picture by a share of the screen (right, up) to leave room for the story text. */
+  /** 이야기 글의 자리를 비우려고 그림을 화면 크기의 일정 비율만큼(오른쪽, 위) 민다. */
   slide: [number, number];
-  /** Which side the story text stands on, and how far the subject reaches left and right of the target, in screen heights. */
+  /** 이야기 글이 있는 쪽과, 천체가 대상점에서 왼쪽과 오른쪽으로 뻗는 길이(화면 높이 단위). */
   beside?: { text: 'left' | 'right'; reach: [number, number] };
-  /** Closest zoom while exploring, so the camera stays out of the object it looks at. */
+  /** 탐색 중 가장 가까이 확대할 수 있는 거리. 카메라가 보고 있는 물체 안으로 들어가지 않게 한다. */
   minDistance: number;
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 const PARKER_POS = parkerPlace(new Date()).position;
-/** Behind the probe and to one side, so its heat shield and the Sun it faces are both in the picture. */
+/** 탐사선의 뒤쪽 옆. 방열판과 그것이 향하는 태양이 함께 화면에 들어온다. */
 const behindParker = PARKER_POS.clone().sub(SUN_POS).setY(0).normalize().applyAxisAngle(v(0, 1, 0), -0.3).multiplyScalar(0.62).setY(0.07);
 
-/** Overview shows everything, held in the upper half so the words get the lower one; each chapter closes in on its own subject. */
+/** 전체 장면은 모든 것을 위쪽 절반에 담아 아래쪽을 글자에 내주고, 각 단계는 자기 주인공을 확대한다. */
 const SHOTS: Record<CameraPreset, Shot> = {
   overview: { target: v(-28, 0, 0), offset: v(25.5, 12, 88), slide: [0, 0.14], minDistance: 4 },
-  // almost along the line from the Earth, so spots sit on the disc where an observer here would see them
+  // 지구에서 보는 방향과 거의 같으므로, 흑점이 이곳의 관측자가 보는 위치에 놓인다
   sun: { target: SUN_POS.clone(), offset: v(38.8, 5.5, 7), slide: [-0.26, 0], beside: { text: 'right', reach: [0.37, 0.41] }, minDistance: 15 },
-  // just sunward of ACE, looking past it at the small, distant Earth
+  // ACE보다 조금 태양 쪽에서, ACE 너머로 작고 먼 지구를 본다
   wind: { target: ACE_POS.clone(), offset: v(-0.62, 0.13, 0.3), slide: [0.04, 0.02], beside: { text: 'left', reach: [0.17, 0.6] }, minDistance: 0.25 },
   parker: { target: PARKER_POS, offset: behindParker, slide: [0.08, -0.05], minDistance: 0.25 },
-  // for these two only height and distance are used as written: `besideJeju` picks the side to stand on
+  // 이 둘은 높이와 거리만 적힌 값을 쓰고, 설 방향은 `besideJeju`가 고른다
   earth: { target: EARTH_POS.clone(), offset: v(-0.87, 1.47, 5.15), slide: [-0.12, 0.04], beside: { text: 'right', reach: [0.21, 0.21] }, minDistance: 1 },
   jeju: { target: EARTH_POS.clone(), offset: v(-0.65, 1.05, 2.3), slide: [-0.16, 0.04], beside: { text: 'right', reach: [0.37, 0.37] }, minDistance: 1 },
 };
 
-/** Jeju stays this many hours of rotation or less from the middle of the globe, well clear of its edge. */
+/** 제주가 지구본 가운데에서 자전 시간으로 이 이내에 있게 해, 가장자리와 충분히 떨어뜨린다. */
 const JEJU_REACH = 3.6;
-/** Closer to midnight than this and the Sun would come into the picture behind the Earth. */
+/** 자정에 이보다 가까우면 지구 뒤로 태양이 화면에 들어온다. */
 const MIDNIGHT_GAP = 3.6;
 
 /**
- * The globe shows the real time of day, so Jeju can be anywhere around it. The camera stands over the evening edge
- * of the daylight from noon to midnight and over the morning edge from midnight to noon, then leans toward Jeju
- * as far as needed to keep it in view.
+ * 지구본은 실제 시각을 보여 주므로 제주는 어느 방향에나 있을 수 있다. 카메라는 정오부터 자정까지는 낮의 저녁 쪽 경계 위에,
+ * 자정부터 정오까지는 아침 쪽 경계 위에 선 다음, 제주가 화면에 들어오는 데 필요한 만큼만
+ * 제주 쪽으로 옮겨 간다.
  */
 function besideJeju(offset: THREE.Vector3, now: Date): THREE.Vector3 {
   const jeju = solarHour(now, JEJU.lon);
@@ -60,19 +60,19 @@ function besideJeju(offset: THREE.Vector3, now: Date): THREE.Vector3 {
 }
 
 const MAX_DISTANCE = 150;
-/** The overview is framed for this aspect ratio and steps back on narrower screens. */
+/** 전체 장면은 이 화면 비율에 맞춰 구성했고, 더 좁은 화면에서는 뒤로 물러난다. */
 const FRAMED_ASPECT = 1.6;
-/** Extra step back for the overview while exploring, where panels cover both sides of the screen. */
+/** 탐색 중에는 패널이 화면 양쪽을 덮으므로 전체 장면에서 더 물러나는 정도. */
 const EXPLORE_BACK = 1.4;
 const FLIGHT_SECONDS = 3.2;
 
-/** The inner edges of the story text in pixels: where the left column ends and where the right one begins. */
+/** 이야기 글의 안쪽 경계(픽셀). 왼쪽 단이 끝나는 곳과 오른쪽 단이 시작하는 곳이다. */
 export type TextEdges = () => { left: number; right: number } | null;
-/** Space kept between the subject and the text, and for the distance rail at the right edge. */
+/** 천체와 글 사이에 두는 간격, 그리고 오른쪽 끝 거리 눈금의 자리. */
 const TEXT_GAP = 28;
 const RAIL = 96;
 
-/** Where the target sits on the screen, as a shift from the middle in shares of the screen, and the zoom. */
+/** 화면에서 대상이 놓이는 곳(가운데에서 옮긴 정도, 화면 크기 대비 비율)과 확대 정도. */
 interface Framing {
   x: number;
   y: number;
@@ -80,8 +80,8 @@ interface Framing {
 }
 
 /**
- * Keeps the subject clear of the story text at any window size: as composed while there is room, then moved over,
- * then made smaller. When the text spans the window (index.css), the subject takes the upper part instead.
+ * 창 크기와 상관없이 천체가 이야기 글을 피하게 한다. 자리가 있으면 구성한 대로 두고, 모자라면 옆으로 옮기고,
+ * 그래도 모자라면 작게 한다. 글이 창 전체 너비를 쓰면(index.css) 천체는 위쪽에 놓인다.
  */
 function frameShot({ slide: [x, y], beside }: Shot, w: number, h: number, edges: ReturnType<TextEdges>): Framing {
   if (!beside || !edges) return { x, y, zoom: 1 };
@@ -95,13 +95,13 @@ function frameShot({ slide: [x, y], beside }: Shot, w: number, h: number, edges:
   return { x: centre / w - 0.5, y, zoom };
 }
 
-/** Flies between shots that differ a hundredfold in distance. */
+/** 거리가 백 배씩 차이 나는 장면 사이를 날아서 옮겨 간다. */
 export function createCameraRig(camera: THREE.PerspectiveCamera, controls: OrbitControls, clock: () => Date, textEdges: TextEdges) {
   let flight: gsap.core.Tween | null = null;
   const slide = { amount: 1 };
   let left: Framing = { x: 0, y: 0, zoom: 1 };
   let goal = left;
-  /** How far the picture has gone from the framing it left to the one it is heading for. */
+  /** 떠나온 구도에서 향하는 구도로 그림이 얼마나 옮겨 갔는지. */
   let gone = 1;
   let slideTween: gsap.core.Tween | null = null;
   const view = { w: 1, h: 1 };
@@ -149,7 +149,7 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
     const toOffset = offsetFor(p);
     const d0 = fromOffset.length();
     const d1 = toOffset.length();
-    // swing round the upright axis the short way, so a flight to the far side circles instead of cutting overhead
+    // 수직축을 중심으로 가까운 쪽으로 돌아, 반대편으로 갈 때 머리 위를 가로지르지 않고 둘레를 돈다
     const from = new THREE.Spherical().setFromVector3(fromOffset);
     const to = new THREE.Spherical().setFromVector3(toOffset);
     const swing = Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
@@ -159,12 +159,12 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
     flight = gsap.to(run, {
       t: 1,
       duration: FLIGHT_SECONDS,
-      // power3 leaves slowly and lands slowly: the camera reads as something with mass
+      // power3는 천천히 떠나 천천히 닿으므로 카메라에 무게가 있는 것처럼 느껴진다
       ease: 'power3.inOut',
       onUpdate: () => {
         const { t } = run;
-        // Distance changes by ratio, which the eye reads as steady zoom. The target moves in step with it,
-        // so the subject stays in frame all the way in instead of rushing past at the end.
+        // 거리를 비율로 바꾸면 눈에는 일정한 확대로 보인다. 대상점도 같은 걸음으로 움직이므로,
+        // 천체가 끝에서 휙 지나가지 않고 다가가는 내내 화면 안에 있다.
         const d = d0 * Math.pow(d1 / d0, t);
         const s = Math.abs(d1 - d0) > 0.2 * Math.max(d0, d1) ? (d - d0) / (d1 - d0) : t;
         controls.target.lerpVectors(fromTarget, shot.target, s);
@@ -189,10 +189,10 @@ export function createCameraRig(camera: THREE.PerspectiveCamera, controls: Orbit
       view.w = w;
       view.h = h;
       reframe();
-      // the overview keeps both ends in view by distance, which depends on the shape of the window
+      // 전체 장면은 거리를 조절해 양 끝을 모두 화면에 담으며, 그 거리는 창의 모양에 따라 달라진다
       if (current === 'overview' && !exploring && !flight?.isActive()) cut('overview');
     },
-    /** While exploring there is no story text to clear, so the subject returns to the middle. */
+    /** 탐색 중에는 피해야 할 이야기 글이 없으므로 천체가 가운데로 돌아온다. */
     setCentred(on: boolean) {
       if (on !== exploring) {
         exploring = on;

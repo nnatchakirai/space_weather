@@ -86,7 +86,7 @@ public class SpaceWeatherService {
 		}
 	}
 
-	/** Looks every second for failed feeds whose wait is over; it asks nothing while all is well. */
+	/** 실패한 자료 중 대기가 끝난 것이 있는지 1초마다 살핀다. 모두 정상이면 아무것도 요청하지 않는다. */
 	@Scheduled(fixedDelay = 1000)
 	public void retryFailedFeeds() {
 		kasaApiClient.retryFailed(this::publish);
@@ -103,12 +103,12 @@ public class SpaceWeatherService {
 		return current;
 	}
 
-	/** Asks every feed again, whether or not it is due. */
+	/** 요청할 때가 되었는지와 상관없이 모든 자료를 다시 요청한다. */
 	public SpaceWeatherSnapshotDto refreshLiveSnapshot() {
 		return refresh(true);
 	}
 
-	/** Publishes what has arrived after a short wait. Feeds that are still downloading are added when they finish. */
+	/** 잠깐 기다린 뒤 도착한 자료부터 내보낸다. 아직 내려받는 중인 자료는 끝나는 대로 더한다. */
 	private synchronized SpaceWeatherSnapshotDto refresh(boolean force) {
 		List<CompletableFuture<Void>> feeds = kasaApiClient.refresh(force);
 		try {

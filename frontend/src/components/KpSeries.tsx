@@ -5,7 +5,7 @@ import { DualBarChart } from './Charts';
 interface KpSeriesProps {
   series: KpPoint[];
   isStorm: boolean;
-  /** hhmm: "14:00" labels for wide cards; hour: "14h" labels for narrow panels */
+  /** hhmm: 넓은 카드용 "14:00" 표기, hour: 좁은 패널용 "14h" 표기 */
   labelStyle?: 'hhmm' | 'hour';
 }
 

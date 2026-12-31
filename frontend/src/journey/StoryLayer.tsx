@@ -22,11 +22,11 @@ interface StoryLayerProps {
   onChapterChange: (id: ChapterId) => void;
   onJejuChange: (inView: boolean) => void;
   onProgress: (p: number) => void;
-  /** Stop smooth scrolling while the visitor explores the scene. */
+  /** 방문자가 장면을 탐색하는 동안 부드러운 스크롤을 멈춘다. */
   paused?: boolean;
 }
 
-/** The scroll story: Lenis smooth scroll, the five chapter sections and the chapter rail. */
+/** 스크롤 이야기: Lenis의 부드러운 스크롤, 다섯 단계의 섹션, 거리 눈금. */
 export function StoryLayer({
   snapshot,
   lang,
@@ -74,7 +74,7 @@ export function StoryLayer({
         onUpdate: (self) => callbacks.current.onProgress(self.progress),
       });
 
-      // a chapter is "on screen" once it covers 80% of the viewport, the same line the scroll snap uses
+      // 단계가 화면의 80%를 덮으면 "화면에 있는" 것으로 본다. 스크롤 맞춤과 같은 기준이다
       gsap.utils.toArray<HTMLElement>('.j-section').forEach((section) => {
         const id = section.id;
         if (!isChapterId(id)) return;
@@ -88,7 +88,7 @@ export function StoryLayer({
         });
       });
 
-      // inside the Earth chapter, the camera moves on to Jeju on the same line
+      // 지구 단계 안에서도 같은 기준으로 카메라가 제주로 넘어간다
       ScrollTrigger.create({
         trigger: '#jeju',
         start: `top ${CHAPTER_LINE}`,
@@ -112,7 +112,7 @@ export function StoryLayer({
       }
     }, rootRef);
 
-    // open at the chapter named in the URL, e.g. /#wind
+    // /#wind처럼 주소에 적힌 단계에서 연다
     const hash = window.location.hash.slice(1);
     if (hash) {
       requestAnimationFrame(() => jumpTo(hash, true));

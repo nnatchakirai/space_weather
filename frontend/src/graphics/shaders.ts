@@ -66,18 +66,18 @@ float fbm(vec3 p) {
 `;
 
 export const MAX_SUNSPOTS = 16;
-/** Each reported region is drawn as a leader, a follower and a pore. */
+/** 보고된 활동 영역마다 앞쪽 흑점, 뒤쪽 흑점, 작은 흑점을 하나씩 그린다. */
 export const MAX_DRAWN_SPOTS = MAX_SUNSPOTS * 3;
 
 /**
- * Photosphere textured from solar imagery, with live granulation, limb darkening and real sunspots.
- * `uSurface` is filled by `loadSpaceMaps`.
- * Spots are drawn in the shader from `uSpots` (xyz = unit direction in the Sun's frame, w = angular radius):
- * a dark umbra, a filamented penumbra and bright faculae around them that stand out toward the limb.
+ * 태양 사진으로 질감을 입힌 광구. 움직이는 쌀알무늬, 가장자리 어두워짐, 실제 흑점을 함께 보여 준다.
+ * `uSurface`는 `loadSpaceMaps`가 채운다.
+ * 흑점은 셰이더에서 `uSpots`(xyz = 태양 좌표계의 단위 방향, w = 각반지름)로 그린다.
+ * 어두운 암부, 실무늬가 있는 반암부, 그리고 가장자리로 갈수록 두드러지는 주변의 밝은 백반으로 이루어진다.
  *
- * The surface moves the way the real one does, sped up to be seen: granules boil, plasma streams sideways, and
- * the equator overtakes the poles (Snodgrass & Ulrich 1990). Spots hold the position KASA reports, so motion is
- * shown relative to them, the frame that turns with the spots.
+ * 표면은 실제와 같은 방식으로 움직이되 눈에 보이도록 빠르게 돌린다. 쌀알무늬가 끓고, 플라스마가 옆으로 흐르며,
+ * 적도가 극을 앞지른다(Snodgrass & Ulrich 1990). 흑점은 KASA가 보고한 위치를 지키므로,
+ * 움직임은 흑점과 함께 도는 좌표계를 기준으로 보여 준다.
  */
 export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
   const spots = Array.from({ length: MAX_DRAWN_SPOTS }, () => new THREE.Vector4(0, 1, 0, 0));
@@ -116,23 +116,23 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
       varying vec3 vViewDir;
       ${SIMPLEX_NOISE_3D_GLSL}
 
-      // convection granules: bright cells of rising gas, parted by thin dark lanes where it sinks
+      // 대류 쌀알무늬: 가스가 솟는 밝은 칸들과, 가스가 가라앉는 그 사이의 가늘고 어두운 틈
       float granules(vec3 p) {
-        // a nudge from a second noise keeps the lanes from joining into a drawn-looking net
+        // 두 번째 노이즈로 살짝 흔들어, 틈이 이어져 그물을 그린 것처럼 보이지 않게 한다
         p += 0.35 * vec3(snoise(p * 0.6 + 3.1), snoise(p * 0.6 + 8.7), snoise(p * 0.6 + 15.2));
         float a = smoothstep(-0.1, 0.7, abs(snoise(p)));
         float b = smoothstep(-0.1, 0.7, abs(snoise(p * 2.1 + 7.3)));
         return a * 0.5 + b * 0.5;
       }
 
-      // texture offset between two nearby directions, matching THREE.SphereGeometry's layout
+      // 가까운 두 방향 사이의 텍스처 좌표 차이. THREE.SphereGeometry의 배치와 맞춘다
       vec2 sphereUvShift(vec3 from, vec3 to) {
         float dLon = atan(from.x * to.z - from.z * to.x, from.x * to.x + from.z * to.z);
         return vec2(-dLon / 6.2831853, (asin(clamp(to.y, -1.0, 1.0)) - asin(clamp(from.y, -1.0, 1.0))) / 3.14159265);
       }
 
       vec3 ramp(float t) {
-        // deep orange -> amber -> pale gold, close to how the photosphere looks through a solar filter
+        // 짙은 주황 -> 호박색 -> 옅은 금색. 태양 필터로 본 광구와 비슷하다
         vec3 c0 = vec3(0.55, 0.16, 0.03);
         vec3 c1 = vec3(1.00, 0.47, 0.09);
         vec3 c2 = vec3(1.00, 0.76, 0.32);
@@ -146,13 +146,13 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         vec3 n = normalize(vPos);
         float t = uTime;
 
-        // Differential rotation in degrees per day, measured against the latitude where spots live
+        // 위도에 따라 다른 자전 속도(하루당 도). 흑점이 있는 위도를 기준으로 잰다
         float s2 = n.y * n.y;
         float shear = (-2.396 * s2 - 1.787 * s2 * s2 + 0.25) * 0.085;
         vec3 stream = sin(n.yzx * 7.0 + vec3(0.0, 2.1, 4.2) + t * 0.05) + 0.6 * sin(n.zxy * 15.0 + vec3(1.3, 3.7, 0.4) - t * 0.07);
         vec3 flow = cross(vec3(0.0, 1.0, 0.0), n) * shear + (stream - n * dot(stream, n)) * 0.05;
 
-        // Two copies ride the flow half a cycle apart and cross-fade, so the pattern travels forever unsmeared
+        // 같은 무늬 둘을 반 주기 어긋나게 흘리며 번갈아 섞어, 무늬가 번지지 않고 끝없이 흐르게 한다
         vec2 ph = fract(vec2(t / 14.0, t / 14.0 + 0.5));
         float blend = abs(ph.x * 2.0 - 1.0);
         vec3 nA = normalize(n - flow * (ph.x - 0.5) * 2.0);
@@ -161,21 +161,21 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         vec3 boil = vec3(0.0, t * 0.32, t * 0.21);
         float gran = mix(granules(nA * 46.0 + boil), granules(nB * 46.0 + boil + 11.0), blend);
         float superGran = fbm(n * 5.0 + vec3(t * 0.06, 0.0, -t * 0.045));
-        // Real surface imagery supplies the texture. Its own active regions are flattened against a blurred
-        // copy, because the only activity shown here should be what KASA reports today.
+        // 질감은 실제 표면 사진에서 가져온다. 사진 속 활동 영역은 흐리게 만든 사본과 비교해 눌러 준다.
+        // 여기에 보이는 활동은 KASA가 오늘 보고한 것뿐이어야 하기 때문이다.
         vec2 uvA = vUv + sphereUvShift(n, nA);
         vec2 uvB = vUv + sphereUvShift(n, nB);
         float cellsA = texture2D(uSurface, uvA).r - texture2D(uSurface, uvA, 5.0).r;
         float cellsB = texture2D(uSurface, uvB).r - texture2D(uSurface, uvB, 5.0).r;
         float cells = mix(cellsA, cellsB, blend);
-        // the blend averages two pictures; this gives back the contrast it costs halfway through
+        // 두 그림을 섞으면 평균이 되어 중간쯤에서 대비가 줄어드므로, 그만큼 되돌린다
         cells *= 1.0 + 0.35 * (1.0 - abs(blend * 2.0 - 1.0));
-        // toward the limb the cells crowd below a pixel, so they melt into an even glow instead of shimmering
+        // 가장자리로 갈수록 칸이 한 픽셀보다 작게 몰리므로, 반짝거리지 않고 고른 빛으로 녹아들게 한다
         float facing = max(dot(normalize(vNormal), normalize(vViewDir)), 0.0);
         float grain = (gran - 0.52) * smoothstep(0.1, 0.6, facing);
         float heat = 0.45 + cells * 0.6 + grain * 0.42 + superGran * 0.08;
 
-        // sunspots, penumbra filaments and faculae
+        // 흑점, 반암부 실무늬, 백반
         float umbraMix = 0.0;
         float penumbraMix = 0.0;
         float faculae = 0.0;
@@ -189,7 +189,7 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
           vec3 t1 = normalize(cross(dir, abs(dir.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0)));
           vec3 t2 = cross(dir, t1);
           float ang = atan(dot(n, t2), dot(n, t1));
-          // no two are alike: each is stretched its own way, with a lopsided outline
+          // 똑같은 흑점이 없도록 저마다 다르게 늘이고 윤곽도 한쪽으로 치우치게 한다
           float own = fract(sin(dot(dir, vec3(12.99, 78.23, 37.72))) * 43758.55);
           float edgeWobble = cos((ang - own * 6.2831853) * 2.0) * (0.05 + 0.13 * fract(own * 7.0))
             + snoise(vec3(cos(ang) * 1.1, sin(ang) * 1.1, own * 40.0)) * 0.17
@@ -198,10 +198,10 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
           float rr = r * (1.0 + edgeWobble);
           float core = 0.36 + 0.12 * fract(own * 13.0) + 0.07 * snoise(vec3(cos(ang) * 2.2, sin(ang) * 2.2, own * 90.0));
           float umbra = 1.0 - smoothstep(rr * core, rr * (core + 0.12), d);
-          // penumbral filaments, with gas streaming outward along them (the Evershed flow)
+          // 반암부 실무늬. 가스가 무늬를 따라 바깥으로 흐른다(에버셰드 흐름)
           vec3 spoke = vec3(cos(ang) * 26.0, sin(ang) * 26.0, d / r * 1.5 - t * 0.22 + float(i) * 9.0);
           float fil = 0.5 + 0.5 * snoise(spoke);
-          // the filaments fray the outer edge instead of a clean outline
+          // 바깥 가장자리가 매끈한 선이 되지 않도록 실무늬로 흐트러뜨린다
           float frayed = d / rr + (fil - 0.5) * 0.07;
           float penumbra = 1.0 - smoothstep(0.84, 1.06, frayed);
 
@@ -211,13 +211,13 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
         }
 
         float mu = max(dot(vNormal, vViewDir), 0.0);
-        // Eddington limb darkening, with faculae brightest toward the limb
+        // 에딩턴 가장자리 어두워짐. 백반은 가장자리로 갈수록 밝다
         float limb = 1.0 - 0.62 * (1.0 - mu) - 0.18 * (1.0 - mu * mu);
         heat += faculae * (0.06 + 0.22 * (1.0 - mu));
         heat *= mix(0.86, 1.0, mu);
 
         vec3 color = ramp(clamp(heat, 0.0, 1.0)) * limb;
-        // a spot is cooler, not black: about 5300 K in the penumbra and 4000 K in the umbra, against 5800 K outside
+        // 흑점은 검은 것이 아니라 온도가 낮은 곳이다. 바깥은 5800 K, 반암부는 약 5300 K, 암부는 약 4000 K다
         color *= 1.0 - penumbraMix * vec3(0.86, 0.98, 1.08);
         color = mix(color, vec3(0.05, 0.016, 0.006) * limb, umbraMix);
 
@@ -231,7 +231,7 @@ export function createSunPhotosphereMaterial(): THREE.ShaderMaterial {
 
 const STREAMERS = 9;
 
-/** Streamer roots: most stand over the active belts either side of the equator, as they do on the real Sun. */
+/** 스트리머의 뿌리. 실제 태양처럼 대부분 적도 양쪽의 활동 띠 위에 선다. */
 function streamerDirections(): THREE.Vector4[] {
   const lat = [12, -20, 28, -8, -34, 18, -14, 38, 4];
   const width = [0.3, 0.22, 0.17, 0.26, 0.15, 0.2, 0.3, 0.14, 0.19];
@@ -243,9 +243,9 @@ function streamerDirections(): THREE.Vector4[] {
 }
 
 /**
- * Corona as a total eclipse shows it: brightness falls with height by the Baumbach law measured at eclipses,
- * helmet streamers taper into stalks over the active belts, and thin plumes fan out from the poles.
- * Drawn on a shell around the Sun from the height at which each line of sight passes the limb.
+ * 개기일식 때 보이는 모습의 코로나. 밝기는 일식 때 측정한 바움바흐 법칙에 따라 높이에 따라 줄어들고,
+ * 헬멧 스트리머는 활동 띠 위에서 줄기처럼 가늘어지며, 극에서는 가는 플룸이 부채꼴로 퍼진다.
+ * 태양을 감싼 껍질 위에, 각 시선이 태양 가장자리를 지나는 높이를 기준으로 그린다.
  */
 export function createCoronaMaterial(innerRadius: number, outerRadius: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -280,7 +280,7 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
         vec3 rd = normalize(vWorld - cameraPosition);
         vec3 oc = vCenter - cameraPosition;
         float tca = dot(oc, rd);
-        // the camera can stand inside the shell; looking away from the Sun there is no corona to draw
+        // 카메라가 껍질 안에 있을 수 있다. 태양 반대쪽을 보면 그릴 코로나가 없다
         if (tca <= 0.0) discard;
         vec3 off = rd * tca - oc;
         float h = length(off);
@@ -291,7 +291,7 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
 
         float rr = max(r, 1.0);
         float baumbach = (0.0532 * pow(rr, -2.5) + 1.425 * pow(rr, -7.0) + 2.565 * pow(rr, -17.0)) / 4.043;
-        // the real range spans a factor of a thousand; compressed the way eclipse photographs are
+        // 실제 밝기 차이는 천 배에 이른다. 일식 사진처럼 그 차이를 압축한다
         float base = pow(baumbach, 0.62);
 
         float x = rr - 1.0;
@@ -299,17 +299,17 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
         for (int i = 0; i < STREAMERS; i++) {
           vec3 s = uStreamers[i].xyz;
           float toward = dot(s, toEye);
-          // only what stands near the edge of the disc is seen in profile
+          // 태양 원반의 가장자리 근처에 선 것만 옆모습으로 보인다
           vec3 flatS = s - toEye * toward;
           float profile = length(flatS);
           float d = acos(clamp(dot(dir, flatS / max(profile, 1e-3)), -1.0, 1.0));
-          // helmet: broad at the base, pinched into a stalk by about 1.5 solar radii up
+          // 헬멧: 밑은 넓고, 태양 반지름 1.5배 높이쯤에서 줄기처럼 좁아진다
           float w = uStreamers[i].w * mix(0.95, 0.17, smoothstep(0.0, 1.5, x)) * (1.0 + 0.35 * uStormMix);
           float body = exp(-d * d / (w * w));
           streamer += body * smoothstep(0.35, 0.95, profile) * exp(-x * 0.8);
         }
 
-        // fine threads run straight outward, swaying very slightly with height
+        // 가는 실이 바깥으로 곧게 뻗고, 높이에 따라 아주 조금 흔들린다
         vec3 sway = dir + 0.035 * x * vec3(snoise(dir * 2.0), snoise(dir * 2.0 + 9.0), snoise(dir * 2.0 + 17.0));
         float drift = uTime * 0.006;
         float threads = 0.5 + 0.5 * snoise(sway * 13.0 + drift);
@@ -318,7 +318,7 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
         float pole = smoothstep(0.72, 0.95, abs(dir.y));
         float plume = pole * smoothstep(0.35, 0.95, 0.5 + 0.5 * snoise(sway * 22.0)) * exp(-x * 2.6);
 
-        // material leaving the Sun, faint in quiet times
+        // 태양을 떠나는 물질. 조용할 때는 희미하다
         float flow = snoise(vec3(dir.xz * 5.0 + dir.y * 3.0, log(rr) * 5.0 - uTime * mix(0.12, 0.4, uStormMix)));
 
         float quiet = base * mix(1.0, 0.45, pole * smoothstep(0.0, 0.3, x));
@@ -329,12 +329,12 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
         light *= 1.0 + 0.35 * uStormMix;
         light *= 1.0 - smoothstep(0.6, 1.0, (h - uInner) / (uOuter - uInner));
 
-        // pearly white further out, warmed near the surface by the photosphere it sits on
+        // 바깥쪽은 진줏빛 흰색이고, 표면 근처는 아래 광구 때문에 따뜻한 색을 띤다
         vec3 pearl = mix(vec3(0.86, 0.9, 1.0), vec3(1.0, 0.74, 0.62), uStormMix);
         vec3 warm = mix(vec3(1.0, 0.82, 0.58), vec3(1.0, 0.56, 0.36), uStormMix);
         vec3 col = mix(warm, pearl, smoothstep(0.02, 0.55, x)) * light;
 
-        // chromosphere: a thin rose line at the limb, with small prominences standing on it
+        // 채층: 가장자리의 가는 장밋빛 선과 그 위에 선 작은 홍염
         float tongue = smoothstep(0.42, 0.85, snoise(dir * 5.5 + uTime * 0.01)) ;
         float ragged = 0.6 + 0.4 * snoise(vec3(dir * 26.0 + x * 30.0));
         float rose = exp(-x * 130.0) * 0.55 + tongue * ragged * exp(-x * mix(34.0, 20.0, uStormMix)) * 0.75;
@@ -350,7 +350,7 @@ export function createCoronaMaterial(innerRadius: number, outerRadius: number): 
   });
 }
 
-/** Hot plasma strung along magnetic loops above active regions. */
+/** 활동 영역 위의 자기장 고리를 따라 늘어선 뜨거운 플라스마. */
 export function createLoopMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uStormMix: { value: 0 } },
@@ -375,7 +375,7 @@ export function createLoopMaterial(): THREE.ShaderMaterial {
       varying float vPhase;
       varying float vFacing;
       void main() {
-        // against the bright disc the loops all but vanish, as in visible light; at the limb they stand clear
+        // 밝은 원반 앞에서는 가시광으로 볼 때처럼 고리가 거의 보이지 않고, 가장자리에서는 뚜렷하게 드러난다
         float overDisc = smoothstep(0.25, 0.7, vFacing);
         float breathe = 0.55 + 0.45 * sin(uTime * 0.35 + vPhase * 6.2831853);
         float knot = pow(max(0.5 + 0.5 * cos((vAlong - uTime * (0.05 + 0.08 * vPhase) - vPhase) * 6.2831853), 0.0), 8.0);
@@ -391,9 +391,9 @@ export function createLoopMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * Earth from NASA imagery, lit by the actual Sun position: Blue Marble by day, Black Marble city lights
- * by night, relief from a normal map, sun glint on open water only and shadows cast by the cloud layer.
- * The map uniforms are filled by `loadSpaceMaps`.
+ * NASA 사진으로 만들고 실제 태양 위치로 비춘 지구. 낮은 블루 마블, 밤은 블랙 마블의 도시 불빛이며,
+ * 노멀 맵으로 지형의 굴곡을, 트인 바다에만 햇빛 반사를, 구름층으로 그림자를 표현한다.
+ * 지도 유니폼은 `loadSpaceMaps`가 채운다.
  */
 export function createEarthMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -403,7 +403,7 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
       uNormal: { value: null },
       uWater: { value: null },
       uClouds: { value: null },
-      // how far the cloud layer has drifted from the ground, in turns
+      // 구름층이 땅보다 얼마나 흘러갔는지. 한 바퀴를 1로 센다
       uCloudShift: { value: 0 },
       uAxis: { value: new THREE.Vector3(0, 1, 0) },
       uSunPos: { value: new THREE.Vector3() },
@@ -439,7 +439,7 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
         vec3 L = normalize(uSunPos - vPosW);
         vec3 V = normalize(cameraPosition - vPosW);
 
-        // east and north follow from the surface direction and the tilted axis
+        // 동쪽과 북쪽은 표면 방향과 기울어진 자전축에서 구한다
         vec3 east = normalize(cross(uAxis, G) + vec3(1e-5, 0.0, 0.0));
         vec3 north = cross(G, east);
         vec3 relief = texture2D(uNormal, vUv).xyz * 2.0 - 1.0;
@@ -452,28 +452,28 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
         float day = smoothstep(-0.1, 0.2, sun);
         float ndl = max(dot(N, L), 0.0);
 
-        // shadow of the cloud that sits between this point and the Sun
+        // 이 지점과 태양 사이에 있는 구름의 그림자
         vec2 toSun = vec2(dot(L, east), dot(L, north)) * 0.0045;
         float shade = texture2D(uClouds, vUv + vec2(uCloudShift, 0.0) + toSun).r;
         vec3 lit = ground * (0.03 + 1.75 * ndl * (1.0 - shade * 0.55));
 
-        // broad, soft glint with a tight core, broken up by cloud
+        // 넓고 부드러운 반사광에 좁고 밝은 중심을 더하고, 구름으로 끊어 준다
         vec3 H = normalize(L + V);
         float nh = max(dot(G, H), 0.0);
         float glint = (pow(nh, 160.0) * 0.22 + pow(nh, 24.0) * 0.1) * water * day * (1.0 - shade);
         lit += vec3(1.0, 0.88, 0.7) * glint;
 
-        // city lights: keep the warm lamps, drop the blue moonlit ground of the source image
+        // 도시 불빛: 따뜻한 등불만 남기고, 원본 사진에서 달빛을 받은 푸른 땅은 뺀다
         vec3 lamp = texture2D(uNight, vUv).rgb;
         float glow = smoothstep(0.015, 0.3, lamp.r - lamp.b * 0.45);
-        // the faint floor keeps the dark ocean from looking like a hole into space
+        // 희미한 최소 밝기를 두어, 어두운 바다가 우주로 뚫린 구멍처럼 보이지 않게 한다
         vec3 night = vec3(0.0035, 0.006, 0.012) + ground * vec3(0.035, 0.05, 0.085) + vec3(1.0, 0.68, 0.34) * glow * 1.25 * (1.0 - shade * 0.6);
 
         vec3 color = mix(night, lit, day);
 
-        // thin Rayleigh rim on the day side, warming through the terminator
-        // Rounding can take the dot product of two unit vectors past 1, and pow() of a negative number is not a number:
-        // one such pixel, which bloom spreads into a black square over the whole view.
+        // 낮 쪽 가장자리의 얇은 레일리 산란 빛. 낮과 밤의 경계를 지나며 따뜻한 색이 된다
+        // 반올림 때문에 단위 벡터 둘의 내적이 1을 넘을 수 있고, 음수에 pow()를 쓰면 숫자가 아닌 값(NaN)이 된다.
+        // 그런 픽셀이 하나만 있어도 블룸이 퍼뜨려 화면 전체에 검은 사각형이 생긴다.
         float rim = pow(clamp(1.0 - dot(G, V), 0.0, 1.0), 3.2);
         vec3 sky = mix(vec3(0.3, 0.58, 1.0), vec3(1.0, 0.55, 0.4), uStormMix);
         float twilight = smoothstep(-0.2, 0.05, sun) * (1.0 - smoothstep(0.05, 0.35, sun));
@@ -486,7 +486,7 @@ export function createEarthMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Cloud shell from real cloud imagery: lit by the Sun, warm at the terminator, gone on the night side. */
+/** 실제 구름 사진으로 만든 구름 껍질. 태양빛을 받고, 낮과 밤의 경계에서는 따뜻한 색이며, 밤 쪽에서는 사라진다. */
 export function createCloudMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -526,7 +526,7 @@ export function createCloudMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Thin air glow outside the globe's edge: bright where the Sun reaches it, nearly gone at night. */
+/** 지구 가장자리 바깥의 얇은 대기광. 태양이 닿는 곳은 밝고 밤에는 거의 사라진다. */
 export function createAtmosphereMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -550,7 +550,7 @@ export function createAtmosphereMaterial(): THREE.ShaderMaterial {
       varying vec3 vPosW;
       void main() {
         vec3 N = normalize(vNormalW);
-        // back faces: 0 at the shell's own edge, rising toward the globe behind it
+        // 뒷면: 껍질의 가장자리에서 0이고, 뒤에 있는 지구 쪽으로 갈수록 커진다
         float depth = max(-dot(N, normalize(cameraPosition - vPosW)), 0.0);
         float glow = pow(smoothstep(0.0, 0.42, depth), 2.2);
         float sun = dot(N, normalize(uSunPos - vPosW));
@@ -566,7 +566,7 @@ export function createAtmosphereMaterial(): THREE.ShaderMaterial {
   });
 }
 
-/** Sunward magnetopause: only its silhouette shows, so it never veils the globe behind it. */
+/** 태양 쪽 자기권계면. 윤곽만 보이므로 뒤의 지구를 가리지 않는다. */
 export function createShieldMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -595,8 +595,8 @@ export function createShieldMaterial(): THREE.ShaderMaterial {
       varying float vNose;
       void main() {
         float f = max(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0);
-        // a storm squeezes it close to the camera, where a hard bright outline reads as the edge of a red planet:
-        // there it is a faint band, soft on both sides
+        // 폭풍 때는 카메라 가까이까지 눌려서, 단단하고 밝은 윤곽이 붉은 행성의 가장자리처럼 보인다.
+        // 그래서 그곳에서는 양쪽이 부드러운 희미한 띠로 그린다
         float band = pow(f, 5.0) * (1.0 - smoothstep(0.72, 1.0, f));
         float rim = mix(pow(f, 3.0), band, uStormMix);
         gl_FragColor = vec4(uColor, rim * smoothstep(0.0, 0.55, vNose) * uOpacity);
@@ -610,8 +610,8 @@ export function createShieldMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * Aurora as seen from orbit: a thin oval hugging the ground around the magnetic pole. Oxygen glows green low down,
- * and red above it once a storm lifts the curtain high enough. The mesh is a unit ring, sized each frame.
+ * 궤도에서 본 오로라. 자기극을 둘러싸고 땅 가까이 붙은 얇은 타원이다. 낮은 곳에서는 산소가 초록색으로 빛나고,
+ * 폭풍으로 커튼이 충분히 높아지면 그 위가 붉게 빛난다. 메시는 단위 고리이며 매 프레임 크기를 정한다.
  */
 export function createAuroraCurtainMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -669,7 +669,7 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       uStormMix: { value: 0 },
       uKp: { value: 0.33 },
       uOpacity: { value: 1 },
-      // the magnetic pole's direction, which wobbles as the Earth turns
+      // 자기극의 방향. 지구가 돌면서 함께 흔들린다
       uPole: { value: new THREE.Vector3(0, 1, 0) },
       uEarthRadius: { value: 1 },
     },
@@ -680,7 +680,7 @@ export function createMagnetosphereLineMaterial(): THREE.ShaderMaterial {
       varying float vProgress;
       void main() {
         vProgress = aProgress;
-        // near the ground the lines lean with the dipole; further out the solar wind sets their direction
+        // 땅 가까이에서는 선이 쌍극자를 따라 기울고, 멀리서는 태양풍이 방향을 정한다
         float hold = 1.0 - smoothstep(1.4, 5.0, length(position) / uEarthRadius);
         vec3 axis = normalize(cross(vec3(0.0, 1.0, 0.0), uPole) + vec3(1e-6, 0.0, 0.0));
         float a = acos(clamp(uPole.y, -1.0, 1.0)) * hold;

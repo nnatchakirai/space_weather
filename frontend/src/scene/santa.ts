@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { EARTH_RADIUS } from './scale';
 
-/** Model units (a reindeer is about one long) to scene units. Far larger than life, or he would not be seen. */
+/** 모델 단위(순록 한 마리가 약 1)를 장면 단위로 바꾸는 값. 실제보다 훨씬 크게 하지 않으면 보이지 않는다. */
 const SCALE = 0.1;
 const RING = (EARTH_RADIUS * 1.36) / SCALE;
 const LAP_SECONDS = 40;
 
-/** 15 November to the end of February, by the Korean calendar. */
+/** 한국 날짜로 11월 15일부터 2월 말까지. */
 function isHolidaySeason(now: Date): boolean {
   const korea = new Date(now.getTime() + 9 * 3600000);
   const month = korea.getUTCMonth() + 1;
@@ -16,7 +16,7 @@ function isHolidaySeason(now: Date): boolean {
 
 type Vec = [number, number, number];
 
-/** One coloured piece of a model, ready to be merged with the others. */
+/** 다른 조각과 합칠 수 있게 준비한, 색을 입힌 모델 조각 하나. */
 function part(geo: THREE.BufferGeometry, color: number, at: Vec, turn: Vec = [0, 0, 0], size: Vec = [1, 1, 1]) {
   const g = geo.index ? geo.toNonIndexed() : geo;
   if (g !== geo) geo.dispose();
@@ -51,7 +51,7 @@ const RED = 0xb3161b;
 const WHITE = 0xf2efe8;
 const GOLD = 0xd9a441;
 
-// every model faces +x and stands on y = 0
+// 모든 모델은 +x를 보고 y = 0 위에 선다
 function reindeerBody() {
   const parts = [
     part(new THREE.CapsuleGeometry(0.17, 0.42, 5, 12), FUR, [0, 0.62, 0], [0, 0, Math.PI / 2]),
@@ -70,7 +70,7 @@ function reindeerBody() {
   return merge(parts);
 }
 
-/** A pair of legs hanging from the origin, so that it can swing. */
+/** 흔들 수 있도록 원점에 매단 다리 한 쌍. */
 function legs() {
   return merge(
     [-1, 1].flatMap((side) => [
@@ -104,7 +104,7 @@ function sleighAndSanta() {
     );
   }
   parts.push(
-    // the sack behind him
+    // 산타 뒤의 자루
     part(ball(0.34), 0x6b4a2b, [-0.45, 0.92, 0], [0, 0, 0.2], [1, 1.1, 0.85]),
     part(ball(0.12), 0x6b4a2b, [-0.5, 1.3, 0]),
     part(ball(0.27), RED, [0.1, 0.86, 0], [0, 0, 0], [1, 1.2, 1]),
@@ -124,7 +124,7 @@ function sleighAndSanta() {
   return merge(parts);
 }
 
-/** How far ahead of the sleigh each row runs, and where its reindeer stand across it. Rudolph leads alone. */
+/** 각 줄이 썰매보다 얼마나 앞서 달리는지, 순록이 좌우 어디에 서는지. 루돌프는 혼자 앞장선다. */
 const TEAM: { ahead: number; across: number }[] = [
   { ahead: 1.75, across: -0.3 },
   { ahead: 1.75, across: 0.3 },
@@ -133,17 +133,17 @@ const TEAM: { ahead: number; across: number }[] = [
   { ahead: 4.35, across: 0 },
 ];
 
-/** A seasonal surprise: Santa circles the Earth through the winter. He is not announced and does not react to the pointer. */
+/** 계절 깜짝 요소: 산타가 겨울 동안 지구를 돈다. 따로 알리지 않으며 마우스에도 반응하지 않는다. */
 export function createSanta() {
   const group = new THREE.Group();
   group.visible = false;
-  // a slightly tilted ring: he climbs on one side of the globe and comes down on the other, always upright
+  // 살짝 기울어진 고리. 지구본의 한쪽에서 올라가 다른 쪽으로 내려오며, 항상 똑바로 서 있다
   group.rotation.set(0.14, 0, 0.1);
   const team = new THREE.Group();
   group.add(team);
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
-  // a little light of his own, so he does not vanish over the night side
+  // 밤 쪽을 지날 때 사라지지 않도록 자체 조명을 조금 둔다
   paint.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <emissivemap_fragment>',
@@ -159,7 +159,7 @@ export function createSanta() {
   const reinGeos: THREE.BufferGeometry[] = [];
 
   const seats: THREE.Group[] = [];
-  /** Puts something on the ring, facing the way it flies. */
+  /** 물체를 고리 위에 나아가는 방향으로 놓는다. */
   const place = (ahead: number, across: number) => {
     const arm = new THREE.Group();
     arm.rotation.y = ahead / RING;
@@ -205,9 +205,9 @@ export function createSanta() {
   let time = 0;
   return {
     group,
-    /** `distance` is how far the camera is from the Earth. */
+    /** `distance`는 카메라와 지구 사이의 거리다. */
     update(dt: number, distance: number) {
-      // gone from afar, where he would be a speck, and right up close, where he would fill the screen
+      // 멀리서는 점처럼 보이고 바로 앞에서는 화면을 가득 채우므로, 두 경우 모두 숨긴다
       const size = isHolidaySeason(new Date())
         ? THREE.MathUtils.smoothstep(distance, 1.9, 2.4) * (1 - THREE.MathUtils.smoothstep(distance, 5.8, 6.8))
         : 0;

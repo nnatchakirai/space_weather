@@ -5,7 +5,7 @@ import { SECTOR_ICONS, SECTOR_KEYS } from './sectors';
 interface SectorImpactListProps {
   impacts: Record<string, ImpactLevel>;
   lang: Lang;
-  /** card: chapter ledger with descriptions; compact: one row per sector for side panels */
+  /** card: 설명이 있는 단계별 목록, compact: 옆 패널용으로 분야마다 한 줄 */
   variant?: 'card' | 'compact';
 }
 

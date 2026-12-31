@@ -3,15 +3,15 @@ import * as THREE from 'three';
 export interface BodyLabel {
   id: 'sun' | 'ace' | 'earth' | 'goes' | 'npp' | 'iss' | 'hubble' | 'parker';
   anchor: THREE.Vector3;
-  /** Pixels from the anchor; the text sits above the point when `up`, below it otherwise. */
+  /** 기준점에서 떨어진 픽셀. `up`이면 글자가 점 위에, 아니면 아래에 놓인다. */
   up: boolean;
-  /** Shown only while exploring. */
+  /** 탐색 중에만 보인다. */
   exploring?: boolean;
-  /** Its own visibility, 0 to 1, for tags that do not belong to the overview. Called every frame; may move the anchor. */
+  /** 전체 장면에 속하지 않는 이름표의 자체 투명도(0~1). 매 프레임 호출되며 기준점을 옮길 수 있다. */
   shown?: () => number;
 }
 
-/** Name tags for the overview, where the Earth and ACE are too small to recognise on their own. */
+/** 전체 장면용 이름표. 지구와 ACE가 너무 작아 그것만으로는 알아보기 어렵다. */
 export function createBodyLabels(container: HTMLElement, labels: BodyLabel[]) {
   const layer = document.createElement('div');
   layer.className = 'body-labels';
@@ -49,7 +49,7 @@ export function createBodyLabels(container: HTMLElement, labels: BodyLabel[]) {
         n.el.style.opacity = visible.toFixed(2);
         if (visible <= 0) return;
         p.copy(n.anchor).project(camera);
-        // hidden behind the camera
+        // 카메라 뒤에 있어 보이지 않는다
         n.el.style.visibility = p.z > 1 ? 'hidden' : '';
         n.el.style.transform = `translate(${((p.x + 1) / 2) * w}px, ${((1 - p.y) / 2) * h}px)`;
       });

@@ -1,6 +1,6 @@
 /**
- * Refreshes the orbits of the named satellites: node scripts/pack-named.mjs [folder of downloaded <number>.csv files]
- * CelesTrak asks for no more than one download every two hours.
+ * 이름표가 있는 위성의 궤도를 갱신한다: node scripts/pack-named.mjs [내려받은 <번호>.csv 파일이 있는 폴더]
+ * CelesTrak은 두 시간에 한 번 이하로만 내려받기를 요청한다.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';

@@ -5,11 +5,11 @@ import type { ChapterId } from './chapters';
 interface Stop {
   id: ChapterId;
   name: Record<Lang, string>;
-  /** what is true about this point on the Sun–Earth line */
+  /** 태양과 지구를 잇는 선에서 이 지점에 대한 실제 정보 */
   where: Record<Lang, string>;
 }
 
-// Stops are evenly spaced for reading, but every label states the real distance or travel time.
+// 지점은 읽기 좋게 같은 간격으로 놓지만, 이름표에는 모두 실제 거리나 이동 시간을 적는다.
 const STOPS: Stop[] = [
   { id: 'hero', name: { ko: '오늘의 상태', ja: '今日の状態' }, where: { ko: '출발 전', ja: '出発前' } },
   { id: 'sun', name: { ko: '태양 표면', ja: '太陽表面' }, where: { ko: '0 km', ja: '0 km' } },
@@ -26,8 +26,8 @@ interface DistanceRailProps {
 }
 
 /**
- * The journey's map: a line from the Sun down to the Earth. The filled part is how far the reader
- * has come, and it warms at the Sun end and cools toward the Earth like the scene does.
+ * 여정의 지도: 태양에서 지구까지 내려오는 선. 채워진 부분은 읽는 사람이 지나온 만큼이며,
+ * 장면처럼 태양 쪽은 따뜻한 색, 지구 쪽은 차가운 색이다.
  */
 export function DistanceRail({ lang, activeChapter, onJump, inert }: DistanceRailProps) {
   const activeIdx = STOPS.findIndex((s) => s.id === activeChapter);

@@ -66,15 +66,15 @@ interface ObservatorySceneProps {
   lang: Lang;
   onTooltip: (info: TooltipInfo | null) => void;
   /**
-   * true (default): OrbitControls drag/zoom are live, for free exploration.
-   * false: the camera only follows `preset`, so wheel and touch scroll the page instead of zooming.
+   * true(기본값): OrbitControls의 끌기와 확대가 켜져 자유롭게 탐색할 수 있다.
+   * false: 카메라가 `preset`만 따르므로, 휠과 터치는 확대 대신 페이지를 스크롤한다.
    */
   interactive?: boolean;
-  /** Called once when WebGL cannot start, so the parent can swap in a 2D fallback. */
+  /** WebGL을 시작할 수 없을 때 한 번 호출되어, 부모가 2D 화면으로 바꿀 수 있게 한다. */
   onUnavailable?: () => void;
 }
 
-/** How far out the corona is drawn, in solar radii. */
+/** 코로나를 그리는 바깥 한계. 태양 반지름 단위. */
 const CORONA_EXTENT = 3.2;
 
 function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vector3 {
@@ -87,7 +87,7 @@ function latLonToVec3(latDeg: number, lonDeg: number, radius: number): THREE.Vec
   );
 }
 
-/** Suomi NPP laps the Earth in 101 minutes; radians per second at the pace of the scene. */
+/** 수오미 NPP는 101분에 지구를 한 바퀴 돈다. 장면의 속도에 맞춘 초당 라디안 값이다. */
 const NPP_RATE = ((Math.PI * 2) / (101.4 * 60)) * ORBIT_LAPSE;
 
 export function ObservatoryScene({
@@ -151,14 +151,14 @@ export function ObservatoryScene({
 
     const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 260);
 
-    // Official Three.js OrbitControls
+    // Three.js 공식 OrbitControls
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    /** Seconds the globe has run ahead of the clock. */
+    /** 지구본이 실제 시각보다 앞서 간 초. */
     let ahead = 0;
     const sceneNow = () => new Date(Date.now() + ahead * 1000);
-    // where the story columns stand now; null while they are not laid out
+    // 지금 이야기 글 단이 있는 위치. 아직 배치되지 않았으면 null
     const textEdges = () => {
       const column = (side: string) => document.querySelector(`.j-section.align-${side} .instrument-sheet`)?.getBoundingClientRect();
       const [onLeft, onRight] = [column('left'), column('right')];
@@ -168,13 +168,13 @@ export function ObservatoryScene({
     rig.resize(width, height);
     rig.cut('overview');
 
-    // a drag takes over from a flight in progress
+    // 끌기를 시작하면 진행 중인 카메라 이동을 넘겨받는다
     controls.addEventListener('start', rig.cancel);
 
     const setInteractive = (on: boolean) => {
       controls.enabled = on;
       rig.setCentred(on);
-      // let wheel and touch fall through to the page while the story drives the camera
+      // 이야기가 카메라를 움직이는 동안에는 휠과 터치가 페이지로 전달되게 한다
       renderer.domElement.style.pointerEvents = on ? 'auto' : 'none';
       renderer.domElement.style.touchAction = on ? 'none' : 'auto';
     };
@@ -184,7 +184,7 @@ export function ObservatoryScene({
     flyToRef.current = rig.flyTo;
     if (presetRef.current !== 'overview') rig.flyTo(presetRef.current);
 
-    // Official Three.js EffectComposer + UnrealBloomPass + OutputPass (restrained physical bloom)
+    // Three.js 공식 EffectComposer + UnrealBloomPass + OutputPass (절제된 물리적 블룸)
     const composer = new EffectComposer(renderer);
     const renderPass = new RenderPass(scene, camera);
     const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.42, 0.45, 0.42);
@@ -193,7 +193,7 @@ export function ObservatoryScene({
     composer.addPass(bloomPass);
     composer.addPass(outputPass);
 
-    // Lighting: sunlight arrives from the Sun's direction, everything else is a faint fill
+    // 조명: 햇빛은 태양 방향에서 오고, 나머지는 모두 희미한 보조광이다
     scene.add(new THREE.AmbientLight(0x6d7480, 0.35));
     const sunLight = new THREE.DirectionalLight(0xfff0dc, 3.4);
     sunLight.position.copy(SUN_POS);
@@ -204,7 +204,7 @@ export function ObservatoryScene({
 
     const interactables: THREE.Object3D[] = [];
 
-    // --- SUN GROUP (GLSL 3D Simplex Noise Photosphere + TubeGeometry Flares) ---
+    // --- 태양 그룹 (GLSL 3D 심플렉스 노이즈 광구 + TubeGeometry 플레어) ---
     const today = new Date();
     const sunGroup = new THREE.Group();
     sunGroup.position.copy(SUN_POS);
@@ -214,11 +214,11 @@ export function ObservatoryScene({
     const sunShaderMat = createSunPhotosphereMaterial();
     const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(3.4, 128, 96), sunShaderMat);
     sunMesh.userData = { kind: 'sun' };
-    // the Sun's own axis for today's date; the corona outside it follows the scene
+    // 오늘 날짜에 맞춘 태양의 자전축. 바깥의 코로나는 장면을 따른다
     const sunAxis = new THREE.Group();
     sunAxis.quaternion.copy(sunOrientation(today));
     sunGroup.add(sunAxis);
-    // what the visitor turns by dragging: the surface with its spots and loops
+    // 방문자가 끌어서 돌리는 부분: 흑점과 고리가 있는 표면
     const sunSpinner = new THREE.Group();
     sunAxis.add(sunSpinner);
     sunSpinner.add(sunMesh);
@@ -231,7 +231,7 @@ export function ObservatoryScene({
     const loops = createCoronalLoops();
     sunSpinner.add(loops.group);
 
-    // Sunspot markers group
+    // 흑점 표시 그룹
     const spotGroup = new THREE.Group();
     sunSpinner.add(spotGroup);
 
@@ -253,7 +253,7 @@ export function ObservatoryScene({
         members.forEach((m) => spots[drawn++].copy(m));
         leaders.push(leader);
 
-        // invisible hit target over the whole group, for the hover tooltip
+        // 마우스를 올리면 설명이 나오도록 흑점 무리 전체를 덮는 보이지 않는 감지 영역
         const marker = new THREE.Mesh(
           new THREE.SphereGeometry(SUN_MODEL_RADIUS * Math.sin(leader.w * 1.9), 12, 12),
           new THREE.MeshBasicMaterial({ visible: false })
@@ -274,14 +274,14 @@ export function ObservatoryScene({
     const wind = createSolarWind(renderer.getPixelRatio());
     scene.add(wind.group);
 
-    // --- EARTH GROUP (NASA Blue/Black Marble + real clouds + GLSL Fresnel + Volumetric Aurora) ---
+    // --- 지구 그룹 (NASA 블루/블랙 마블 + 실제 구름 + GLSL 프레넬 + 입체 오로라) ---
     const earthGroup = new THREE.Group();
     earthGroup.position.copy(EARTH_POS);
     earthGroup.scale.setScalar(EARTH_SCALE);
     scene.add(earthGroup);
 
-    // Everything that turns with the Earth or orbits over its equator or poles hangs from the tilted axis.
-    // The magnetopause stays on earthGroup: the solar wind shapes it, not the axis.
+    // 지구와 함께 돌거나 적도나 극 위를 도는 것은 모두 기울어진 자전축에 단다.
+    // 자기권계면은 earthGroup에 남긴다. 그 모양은 자전축이 아니라 태양풍이 정한다.
     const pole = earthPole(today);
     const earthAxis = new THREE.Group();
     earthAxis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), pole);
@@ -301,7 +301,7 @@ export function ObservatoryScene({
     earthSpinner.add(earthMesh);
     interactables.push(earthMesh);
 
-    // Rotating 3D Cloud Sphere
+    // 회전하는 3D 구름 구체
     const cloudMat = createCloudMaterial();
     cloudMat.uniforms.uSunPos.value.copy(sunGroup.position);
     const cloudMesh = new THREE.Mesh(new THREE.SphereGeometry(2.172, 128, 96), cloudMat);
@@ -319,13 +319,13 @@ export function ObservatoryScene({
       Math.min(8, renderer.capabilities.getMaxAnisotropy())
     );
 
-    // GLSL Fresnel Rayleigh Atmosphere Limb
+    // GLSL 프레넬로 그린 레일리 산란 대기 가장자리
     const atmoMat = createAtmosphereMaterial();
     atmoMat.uniforms.uSunPos.value.copy(sunGroup.position);
     const atmoMesh = new THREE.Mesh(new THREE.SphereGeometry(2.36, 96, 64), atmoMat);
     earthGroup.add(atmoMesh);
 
-    // Jeju Observatory pin in solar orange
+    // 태양 주황색의 제주 관측소 핀
     const jejuPos = latLonToVec3(JEJU.lat, JEJU.lon, 2.18);
     const jejuPin = new THREE.Mesh(
       new THREE.SphereGeometry(0.035, 16, 16),
@@ -333,7 +333,7 @@ export function ObservatoryScene({
     );
     jejuPin.position.copy(jejuPos);
     earthSpinner.add(jejuPin);
-    // the pin is true to the island's place but tiny, so hovering gets a roomier target
+    // 핀은 섬의 실제 위치에 있지만 아주 작으므로, 마우스를 올릴 영역은 더 넓게 둔다
     const jejuHit = new THREE.Mesh(
       new THREE.SphereGeometry(0.16, 10, 8),
       new THREE.MeshBasicMaterial({ visible: false })
@@ -351,10 +351,10 @@ export function ObservatoryScene({
     jejuHalo.lookAt(jejuPos.clone().multiplyScalar(2));
     earthSpinner.add(jejuHalo);
 
-    // the globe stands where it is right now, so day and night fall on the places that have them
+    // 지구본은 지금 실제 방향으로 서 있으므로, 낮과 밤이 실제와 같은 곳에 생긴다
     let cloudDrift = 0;
 
-    // Aurora ovals around the magnetic poles: unit rings standing on their lower edge, sized with Kp each frame
+    // 자기극을 둘러싼 오로라 타원. 아래쪽 가장자리로 선 단위 고리이며, 매 프레임 Kp에 따라 크기를 정한다
     const magneticPole = latLonToVec3(MAGNETIC_POLE.lat, MAGNETIC_POLE.lon, 1);
     const magneticAxis = new THREE.Group();
     magneticAxis.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), magneticPole);
@@ -378,8 +378,8 @@ export function ObservatoryScene({
     earthGroup.add(fieldGroup, shieldMesh);
     interactables.push(shieldMesh);
 
-    // --- SPACECRAFT (NASA 3D Resources models) ---
-    // soft studio reflections, so metal and foil read as metal in an otherwise empty scene
+    // --- 우주선 (NASA 3D Resources 모델) ---
+    // 부드러운 스튜디오 반사광. 빈 우주에서도 금속과 포일이 금속처럼 보이게 한다
     const pmrem = new THREE.PMREMGenerator(renderer);
     const room = new RoomEnvironment();
     const envMap = pmrem.fromScene(room, 0.04).texture;
@@ -389,24 +389,24 @@ export function ObservatoryScene({
     scene.environmentIntensity = 0.35;
 
     const craft = createSpacecraftLoader();
-    // ACE keeps station at L1, upstream of the Earth, spinning about its Sun-pointing axis
+    // ACE는 지구에서 태양 쪽인 L1에 머물며, 태양을 향한 축을 중심으로 돈다
     const ace = craft.load('ace');
     ace.group.position.copy(ACE_POS);
     ace.group.lookAt(sunGroup.position);
     scene.add(ace.group);
-    // GOES-East hangs over 75.2°W, so it is carried round by the globe itself
+    // GOES-East는 서경 75.2° 위에 떠 있으므로 지구본과 함께 돈다
     const goes = craft.load('goes');
     goes.group.position.copy(latLonToVec3(0, -75.2, GEO_ORBIT * EARTH_MODEL_RADIUS));
     goes.group.lookAt(0, 0, 0);
     earthSpinner.add(goes.group);
-    // Suomi NPP circles low over the poles
+    // 수오미 NPP는 극 위를 낮게 돈다
     const npp = craft.load('npp');
     const nppOrbit = new THREE.Group();
     nppOrbit.rotation.set(0, 0.5, ((98.7 - 90) * Math.PI) / 180);
     nppOrbit.add(npp.group);
     earthAxis.add(nppOrbit);
     interactables.push(ace.hitTarget, goes.hitTarget, npp.hitTarget);
-    // The space station and Hubble, on their real orbits
+    // 실제 궤도를 도는 우주정거장과 허블
     const named = (['iss', 'hubble'] as const).map((id) => {
       const { group, hitTarget } = craft.load(id);
       const orbit = createNamedOrbit(id, group, today);
@@ -415,7 +415,7 @@ export function ObservatoryScene({
       return { id, group, ...orbit };
     });
 
-    // Parker Solar Probe where it is today, heat shield to the Sun; its lap takes 88 days, so it stands still here
+    // 오늘 위치에 있는 파커 태양 탐사선. 방열판은 태양을 향한다. 한 바퀴에 88일이 걸리므로 여기서는 멈춰 있다
     const probe = craft.load('parker');
     const probeNow = parkerPlace(today);
     probe.group.position.copy(probeNow.position);
@@ -424,7 +424,7 @@ export function ObservatoryScene({
     scene.add(probe.group, probePath.line);
     interactables.push(probe.hitTarget);
 
-    // Name tags for the satellites, close to the Earth and only while the globe is not in front of them
+    // 위성 이름표. 지구 가까이에서, 지구본에 가려지지 않았을 때만 보인다
     const toEarth = new THREE.Vector3();
     const toCraft = new THREE.Vector3();
     const craftLabel = (id: 'goes' | 'npp' | 'iss' | 'hubble', body: THREE.Object3D) => {
@@ -451,14 +451,14 @@ export function ObservatoryScene({
       ...named.map((n) => craftLabel(n.id, n.group)),
     ]);
 
-    // Raycasting Hover Tooltips
+    // 마우스를 올리면 나오는 설명(레이캐스팅)
     const raycaster = new THREE.Raycaster();
     const pointerNdc = new THREE.Vector2(-2, -2);
     const pointerPx = { x: 0, y: 0 };
     const hitNormal = new THREE.Vector3();
 
     const onPointerMove = (e: PointerEvent) => {
-      // controls and panels lie over the scene; what is behind them is not being pointed at
+      // 장면 위에 버튼과 패널이 있다. 그 뒤에 있는 것은 가리킨 것으로 보지 않는다
       if ((e.target as Element | null)?.closest?.('header, nav, button, a, .explore-ui > *')) {
         pointerNdc.set(-2, -2);
         tooltipRef.current(null);
@@ -525,7 +525,7 @@ export function ObservatoryScene({
         rebuildSunspots(snap);
       }
 
-      // Shader uniforms live update
+      // 셰이더 유니폼 실시간 갱신
       sunShaderMat.uniforms.uTime.value = elapsed;
       sunShaderMat.uniforms.uStormMix.value = stormMix;
 
@@ -537,7 +537,7 @@ export function ObservatoryScene({
       auroraMat.uniforms.uTime.value = elapsed;
       auroraMat.uniforms.uKp.value = kpNorm;
       auroraMat.uniforms.uStormMix.value = stormMix;
-      // the oval spreads from about 18 degrees off the pole in quiet times to about 30 in a severe storm
+      // 타원은 조용할 때 극에서 약 18도, 심한 폭풍 때 약 30도까지 넓어진다
       const ovalAngle = THREE.MathUtils.degToRad(18 + kpNorm * 13);
       const ovalRadius = Math.sin(ovalAngle) * 2.18;
       const curtain = 0.1 + kpNorm * 0.2;
@@ -564,9 +564,9 @@ export function ObservatoryScene({
       shieldMat.uniforms.uOpacity.value = isStorm ? 0.13 : 0.2;
       shieldMat.uniforms.uStormMix.value = isStorm ? 1 : 0;
 
-      // Rotations
-      // The story shows the real time of day. Exploring speeds the globe up; going back
-      // to the story turns it the short way to the present.
+      // 회전
+      // 이야기에서는 실제 시각을 보여 준다. 탐색할 때는 지구본이 빨리 돌고,
+      // 이야기로 돌아가면 가까운 쪽으로 돌아 현재로 온다.
       if (interactiveRef.current) ahead = (ahead + dt * (TIME_LAPSE - 1)) % 86400;
       else {
         if (ahead > 43200) ahead -= 86400;
@@ -574,7 +574,7 @@ export function ObservatoryScene({
       }
       earthSpinner.rotation.y = earthSpin(sceneNow());
       sunTurn.update(dt);
-      // slower over the faster globe, or the clouds would outrun it
+      // 지구본이 빨리 돌 때는 더 느리게 한다. 그러지 않으면 구름이 지구본을 앞지른다
       cloudDrift += dt * (interactiveRef.current ? 0.0007 : 0.007);
       cloudMesh.rotation.y = earthSpinner.rotation.y + cloudDrift;
       earthMat.uniforms.uCloudShift.value = (earthSpinner.rotation.y - cloudMesh.rotation.y) / (Math.PI * 2);
@@ -585,7 +585,7 @@ export function ObservatoryScene({
       const jejuPulse = 1 + Math.sin(elapsed * 4) * 0.35;
       jejuHalo.scale.set(jejuPulse, jejuPulse, 1);
 
-      // Spacecraft
+      // 우주선
       ace.group.rotateZ(dt * 0.35);
       const nppAng = 0.9 + elapsed * NPP_RATE;
       npp.group.position.set(0, Math.sin(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS, Math.cos(nppAng) * NPP_ORBIT * EARTH_MODEL_RADIUS);
@@ -595,10 +595,10 @@ export function ObservatoryScene({
       controls.update();
       rig.update();
       const farOut = THREE.MathUtils.smoothstep(camera.position.distanceTo(EARTH_POS), 12, 50);
-      // from far away the lines crowd into a few pixels and would hide the Earth
+      // 멀리서 보면 선이 몇 픽셀에 몰려 지구를 가린다
       fieldLineMat.uniforms.uOpacity.value = 1 - farOut * 0.75;
       probe.group.visible = probePath.line.visible = interactiveRef.current;
-      // Two small surprises near the Earth. Neither is announced; a satellite tells what it is on hover.
+      // 지구 근처의 작은 깜짝 요소 둘. 따로 알리지 않으며, 위성은 마우스를 올리면 무엇인지 알려 준다.
       const earthDistance = camera.position.distanceTo(EARTH_POS);
       swarm.update(dt, interactiveRef.current ? earthDistance : Infinity, EARTH_RADIUS);
       santa.update(dt, earthDistance);
@@ -613,12 +613,12 @@ export function ObservatoryScene({
         translations[langRef.current].v2.bodies
       );
 
-      // Raycasting hover tooltip
+      // 마우스를 올리면 나오는 설명을 위한 레이캐스팅
       if (sunTurn.held) tooltipRef.current(null);
       else if (pointerNdc.x >= -1 && pointerNdc.x <= 1) {
         raycaster.setFromCamera(pointerNdc, camera);
-        // The magnetopause wraps a large part of the view, so it answers only while exploring, only when
-        // nothing else is hit, and only near its silhouette, which is the part that is drawn.
+        // 자기권계면은 화면의 넓은 부분을 감싸므로, 탐색 중이고 다른 것이 걸리지 않았을 때만,
+        // 그것도 실제로 그려지는 윤곽 근처에서만 반응한다.
         const all = raycaster.intersectObjects(interactables, false);
         const solid = all.filter((h) => h.object.userData.kind !== 'shield');
         const hits = solid.length

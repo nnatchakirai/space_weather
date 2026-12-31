@@ -2,20 +2,20 @@ import { useEffect, useState } from 'react';
 import { translations } from '../i18n/translations';
 import type { Lang } from '../types/spaceWeather';
 
-/** Long enough to read the line even when the data is already there. */
+/** 자료가 이미 있어도 문장을 읽을 수 있을 만큼의 시간. */
 const READ_MS = 3000;
-/** Matches .loading-screen.is-leaving: a 400 ms wait for the words, then a 900 ms fade. */
+/** .loading-screen.is-leaving과 맞춘 값: 글자가 사라지도록 400ms 기다린 뒤 900ms 동안 흐려진다. */
 const FADE_MS = 1300;
 
 interface LoadingScreenProps {
-  /** The data is here and the page is already drawn underneath. */
+  /** 자료가 도착했고, 아래에 페이지도 이미 그려져 있다. */
   ready: boolean;
   error: string | null;
   lang: Lang;
   onGone: () => void;
 }
 
-/** Covers the page until there is something to show, then fades away over it. */
+/** 보여 줄 것이 생길 때까지 페이지를 덮고 있다가 그 위에서 서서히 사라진다. */
 export function LoadingScreen({ ready, error, lang, onGone }: LoadingScreenProps) {
   const [read, setRead] = useState(false);
   const leaving = ready && read;
@@ -35,7 +35,7 @@ export function LoadingScreen({ ready, error, lang, onGone }: LoadingScreenProps
   return (
     <div
       className={`loading-screen ${leaving ? 'is-leaving' : ''}`}
-      // once the journey is mounted it brings its own main landmark
+      // 여정이 화면에 올라오면 그쪽에 main 영역이 따로 있다
       id={ready ? undefined : 'main-content'}
       role={ready ? undefined : 'main'}
       aria-hidden={ready}

@@ -20,8 +20,8 @@ export const IMPACT_COLORS: Record<ImpactLevel, string> = {
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /**
- * Snapshot times are all UTC, written as "2026-12-22T05:27:04Z", "2026-12-22 03:00:00" or "202612220516(52)".
- * Returns the Korean date and time to show, or null when the text is not a time.
+ * 스냅샷 시각은 모두 UTC이며 "2026-12-22T05:27:04Z", "2026-12-22 03:00:00", "202612220516(52)" 형식으로 온다.
+ * 화면에 보여 줄 한국 날짜와 시각을 돌려주고, 시각이 아닌 글이면 null을 돌려준다.
  */
 function toKst(raw: string | undefined): { date: string; time: string } | null {
   const m = raw?.trim().match(/^(\d{4})-?(\d{2})-?(\d{2})[T ]?(\d{2}):?(\d{2})/);
@@ -36,12 +36,12 @@ export function formatKst(raw: string | undefined): string {
   return k ? `${k.date} ${k.time} KST` : '--:-- KST';
 }
 
-/** Clock time only, for chart labels: "12:00". */
+/** 그래프 눈금에 쓰는 시각만: "12:00". */
 export function formatKstClock(raw: string): string {
   return toKst(raw)?.time ?? raw;
 }
 
-/** The numbers first, then what they mean, then Korea when it differs from the planet as a whole. */
+/** 숫자를 먼저, 그 뜻을 다음에, 한국이 지구 전체와 다를 때는 한국 상황을 마지막에 쓴다. */
 export function getHeroNarrative(snapshot: SpaceWeatherSnapshot, lang: Lang): string {
   const speedKmh = Math.round((snapshot.solarWind.bulkSpeed * 3600) / 10000);
   const kp = snapshot.geomagnetic.kpCurrent.toFixed(1);

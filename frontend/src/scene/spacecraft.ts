@@ -7,11 +7,11 @@ export type SpacecraftId = 'ace' | 'goes' | 'npp' | 'iss' | 'hubble' | 'parker';
 
 interface SpacecraftSpec {
   file: string;
-  /** Longest side in the units of its parent group. See scale.ts for how this compares with reality. */
+  /** 가장 긴 변의 길이. 부모 그룹의 단위를 쓴다. 실제 크기와의 비교는 scale.ts를 참고한다. */
   size: number;
-  /** Turns the model so its working face looks along +z, the axis `lookAt` aims. */
+  /** 모델의 관측면이 `lookAt`이 맞추는 축인 +z를 보도록 돌린다. */
   facing: [number, number, number];
-  /** Below 1 darkens a pale model that would otherwise glow. */
+  /** 1보다 작으면, 그냥 두면 빛나 보일 밝은 모델을 어둡게 한다. */
   shade?: number;
 }
 
@@ -24,7 +24,7 @@ const SPECS: Record<SpacecraftId, SpacecraftSpec> = {
   parker: { file: 'parker.glb', size: 0.3, facing: [0, Math.PI, 0], shade: 0.32 },
 };
 
-/** The NASA files ship matte colours only, so the surface finish is set here from the part names. */
+/** NASA 파일에는 무광 색만 있으므로, 여기서 부품 이름을 보고 표면 질감을 정한다. */
 function finishMaterial(mat: THREE.MeshStandardMaterial): void {
   const n = mat.name.toLowerCase();
   if (/solarfaces|solar-?panel-?face|parasol|shiny_panel/.test(n)) {
@@ -44,9 +44,9 @@ function finishMaterial(mat: THREE.MeshStandardMaterial): void {
 }
 
 export interface Spacecraft {
-  /** Position and aim this one. It is empty until the model has loaded. */
+  /** 위치와 방향은 이 그룹에 준다. 모델을 다 불러올 때까지는 비어 있다. */
   group: THREE.Group;
-  /** Invisible sphere for the hover tooltip; testing the real mesh every frame would be costly. */
+  /** 마우스를 올렸을 때 설명을 띄우는 보이지 않는 구체. 매 프레임 실제 메시를 검사하면 부담이 크다. */
   hitTarget: THREE.Mesh;
 }
 
@@ -85,7 +85,7 @@ export function createSpacecraftLoader() {
             release(model);
             return;
           }
-          const dimmed = new Set<THREE.Material>(); // parts share materials
+          const dimmed = new Set<THREE.Material>(); // 부품들이 재질을 함께 쓴다
           model.traverse((o) => {
             if (o instanceof THREE.Mesh) {
               ([o.material].flat() as THREE.MeshStandardMaterial[]).forEach((m) => {

@@ -11,15 +11,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * One provider feed. It remembers its last good value and when it is worth asking again,
- * so a slow or broken feed never holds back the others.
+ * 제공처 자료 하나를 맡는다. 마지막으로 받은 정상 값과 다시 물어볼 때를 기억하므로,
+ * 느리거나 고장 난 자료가 다른 자료를 붙잡아 두지 않는다.
  */
 final class Feed<T> {
 
-	/** No feed that answers is asked more often than this, however often its provider updates. */
+	/** 정상으로 응답하는 자료는 제공처가 아무리 자주 갱신해도 이 간격보다 자주 요청하지 않는다. */
 	static final Duration MIN_INTERVAL = Duration.ofMinutes(5);
 
-	/** Waits after each failure in a row. Once they are used up, a failing feed goes back to {@link #MIN_INTERVAL}. */
+	/** 연속으로 실패할 때마다 기다리는 시간. 다 쓰고 나면 실패 중인 자료도 {@link #MIN_INTERVAL} 간격으로 돌아간다. */
 	static final List<Duration> RETRY_DELAYS = List.of(
 			Duration.ofSeconds(5),
 			Duration.ofSeconds(10),
@@ -42,9 +42,9 @@ final class Feed<T> {
 	private CompletableFuture<Void> running;
 
 	/**
-	 * @param keepFor how long the last good value may stand in while the feed keeps failing
-	 * @param fetch   gives a value, or null when the feed has nothing usable
-	 * @param nextDue when the provider should have something newer, from the value and the time it was asked for
+	 * @param keepFor 계속 실패하는 동안 마지막 정상 값을 대신 쓸 수 있는 시간
+	 * @param fetch   값을 돌려준다. 쓸 만한 자료가 없으면 null
+	 * @param nextDue 받은 값과 요청한 시각으로 계산한, 제공처에 새 자료가 나올 시각
 	 */
 	Feed(String name, Duration keepFor, Supplier<T> fetch, BiFunction<T, Instant, Instant> nextDue) {
 		this.name = name;
@@ -53,7 +53,7 @@ final class Feed<T> {
 		this.nextDue = nextDue;
 	}
 
-	/** Starts a fetch when one is due, or always with {@code force}. A fetch still under way is joined, not repeated. */
+	/** 때가 되었으면 가져오기를 시작하고, {@code force}이면 항상 시작한다. 이미 진행 중이면 새로 시작하지 않고 그 결과를 함께 기다린다. */
 	synchronized CompletableFuture<Void> refresh(Instant now, boolean force, Executor executor) {
 		if (running != null) {
 			return running;
@@ -81,13 +81,13 @@ final class Feed<T> {
 	private synchronized void finish(T fetched, Instant askedAt, Duration took) {
 		running = null;
 		lastAttemptOk = fetched != null;
-		// Counted from when it was asked, so a slow download does not miss the next round.
+		// 요청한 시각부터 세므로, 내려받기가 느려도 다음 차례를 놓치지 않는다.
 		Instant floor = askedAt.plus(MIN_INTERVAL);
 		due = floor;
 		if (fetched == null) {
 			failuresInARow++;
 			if (canRetrySoon()) {
-				// Counted from when it failed, so a slow time-out still leaves the provider a pause.
+				// 실패한 시각부터 세므로, 시간 초과가 늦게 나도 제공처에 쉴 틈을 준다.
 				due = askedAt.plus(took).plus(RETRY_DELAYS.get(failuresInARow - 1));
 			}
 		} else {
@@ -105,12 +105,12 @@ final class Feed<T> {
 		return failuresInARow > 0 && failuresInARow <= RETRY_DELAYS.size();
 	}
 
-	/** Whether the feed failed a moment ago and its short wait is over. */
+	/** 방금 실패했고 짧은 대기 시간이 끝났는지 여부. */
 	synchronized boolean isRetryDue(Instant now) {
 		return running == null && canRetrySoon() && !now.isBefore(due);
 	}
 
-	/** The last good value, or null when there is none or it is too old to stand in. */
+	/** 마지막 정상 값. 값이 없거나 대신 쓰기에 너무 오래되었으면 null. */
 	synchronized T value(Instant now) {
 		if (value == null || (!lastAttemptOk && valueAt.plus(keepFor).isBefore(now))) {
 			return null;
@@ -118,7 +118,7 @@ final class Feed<T> {
 		return value;
 	}
 
-	/** Whether the last finished attempt gave a value. */
+	/** 마지막으로 끝난 시도에서 값을 받았는지 여부. */
 	synchronized boolean isOk() {
 		return lastAttemptOk;
 	}

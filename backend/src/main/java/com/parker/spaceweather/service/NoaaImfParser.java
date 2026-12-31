@@ -59,7 +59,7 @@ public class NoaaImfParser {
 			JsonNode bxNode = item.path("bx_gsm");
 			JsonNode byNode = item.path("by_gsm");
 			JsonNode bzNode = item.path("bz_gsm");
-			// Check isNumber() explicitly so JSON null is skipped instead of coerced to 0.0.
+			// JSON null이 0.0으로 바뀌지 않고 건너뛰어지도록 isNumber()로 직접 확인한다.
 			if (!btNode.isNumber() || !bxNode.isNumber() || !byNode.isNumber() || !bzNode.isNumber()) {
 				continue;
 			}

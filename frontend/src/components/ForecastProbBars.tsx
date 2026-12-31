@@ -4,7 +4,7 @@ import type { DayProb, Lang } from '../types/spaceWeather';
 interface ForecastProbBarsProps {
   days: DayProb[];
   lang: Lang;
-  /** bars: per-day bar rows for the impact chapter; compact: D+n cells for side panels */
+  /** bars: 영향 단계에 쓰는 날짜별 막대 줄, compact: 옆 패널에 쓰는 D+n 칸 */
   variant?: 'bars' | 'compact';
 }
 

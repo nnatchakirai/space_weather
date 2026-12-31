@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import type { Sunspot } from '../types/spaceWeather';
 
-/** One drawn spot: unit direction in the Sun's frame in xyz, angular radius in w. */
+/** 그려지는 흑점 하나. xyz는 태양 좌표계의 단위 방향, w는 각반지름이다. */
 export interface SpotGroup {
   leader: THREE.Vector4;
   members: THREE.Vector4[];
 }
 
 /**
- * Angular radius of a region's largest spot. KASA gives the area change as "증가(150→320)" in millionths of a
- * hemisphere. The true size would be a speck at this scale, so it is drawn several times larger, and the range is
- * narrowed so a quiet day's spot can be found and a storm's do not swallow the disc.
+ * 활동 영역에서 가장 큰 흑점의 각반지름. KASA는 면적 변화를 "증가(150→320)"처럼 태양 반구의 백만분의 일 단위로
+ * 알려 준다. 실제 크기로는 이 축척에서 점에 불과하므로 몇 배 크게 그리고, 크기 차이를 줄여서
+ * 조용한 날의 흑점도 찾을 수 있고 폭풍 때의 흑점이 원반을 뒤덮지도 않게 한다.
  */
 function leaderRadius(sizeChange: string): number {
   const nums = sizeChange.match(/\d+(?:\.\d+)?/g);
@@ -23,16 +23,16 @@ function direction(lat: number, lon: number): THREE.Vector3 {
   return new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
 }
 
-/** A steady 0..1 value for a region, so each group has its own build and keeps it from one update to the next. */
+/** 활동 영역마다 정해진 0..1 값. 흑점 무리마다 생김새가 다르고, 자료를 갱신해도 그대로 유지된다. */
 function trait(spot: Sunspot, salt: number): number {
   const s = Math.sin((Number(String(spot.number).replace(/\D/g, '')) || 1) * 12.9898 + salt * 78.233) * 43758.5453;
   return s - Math.floor(s);
 }
 
 /**
- * An active region is a group, not a single dot: a large leading spot on the west side, a smaller one trailing
- * to the east, and a pore between them. Joy's law tilts the pair so the leader sits closer to the equator.
- * The leader stays exactly at the position KASA reports. Longitude is positive toward the east.
+ * 활동 영역은 점 하나가 아니라 무리다. 서쪽에 큰 선행 흑점, 동쪽에 뒤따르는 작은 흑점,
+ * 그 사이에 아주 작은 흑점이 있다. 조이의 법칙에 따라 선행 흑점이 적도에 더 가깝도록 기울인다.
+ * 선행 흑점은 KASA가 보고한 위치에 정확히 놓는다. 경도는 동쪽이 양수다.
  */
 export function drawnSpots(spot: Sunspot): SpotGroup {
   const lat = THREE.MathUtils.degToRad(spot.latDeg);

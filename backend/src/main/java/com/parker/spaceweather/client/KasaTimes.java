@@ -8,8 +8,8 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
 /**
- * Every time in a snapshot is UTC. KASA already stamps its measurements (K index, ACE, Jeju) in UTC,
- * but stamps its alert probabilities in Korean time, so those are converted here. The page shows Korean time.
+ * 스냅샷의 시각은 모두 UTC다. KASA의 측정 자료(K 지수, ACE, 제주)는 이미 UTC로 오지만,
+ * 경보 확률은 한국 시간으로 오므로 여기서 변환한다. 화면에는 한국 시간으로 표시한다.
  */
 final class KasaTimes {
 
@@ -21,7 +21,7 @@ final class KasaTimes {
 	private KasaTimes() {
 	}
 
-	/** "2026-12-22 10:31:02" in Korean time becomes "2026-12-22 01:31:02". Unknown formats give an empty string. */
+	/** 한국 시간 "2026-12-22 10:31:02"를 "2026-12-22 01:31:02"로 바꾼다. 모르는 형식이면 빈 문자열을 돌려준다. */
 	static String kstStampToUtc(String raw) {
 		try {
 			return toUtc(LocalDateTime.parse(raw.trim(), STAMP)).format(STAMP);
@@ -30,7 +30,7 @@ final class KasaTimes {
 		}
 	}
 
-	/** The moment a forecast was issued, from its Korean-time stamp such as "2026-12-24 18:00". Null for unknown formats. */
+	/** "2026-12-24 18:00" 같은 한국 시간 표기에서 구한 예보 발표 시각. 모르는 형식이면 null. */
 	static Instant kstMinuteToInstant(String raw) {
 		try {
 			return LocalDateTime.parse(raw.trim(), MINUTE).atZone(KST).toInstant();

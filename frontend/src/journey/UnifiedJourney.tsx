@@ -15,14 +15,14 @@ interface UnifiedJourneyProps {
   snapshot: SpaceWeatherSnapshot;
   lang: Lang;
   onChangeMode: (m: ViewMode) => void;
-  /** Free 3D exploration: the story steps aside, the camera is the visitor's. */
+  /** 자유 3D 탐색: 이야기는 물러나고 카메라는 방문자가 움직인다. */
   exploring: boolean;
   onExitExplore: () => void;
 }
 
 /**
- * 3D only where it will run well: WebGL present, a wide screen and motion allowed.
- * Everywhere else the lighter 2D journey canvas draws the same story.
+ * 3D는 잘 돌아갈 곳에서만 쓴다. WebGL이 있고, 화면이 넓고, 움직임이 허용된 경우다.
+ * 그 밖에는 더 가벼운 2D 여정 캔버스가 같은 이야기를 그린다.
  */
 function canUse3D(): boolean {
   if (typeof window === 'undefined') return false;
@@ -36,7 +36,7 @@ function canUse3D(): boolean {
   }
 }
 
-/** One stage, one story: the 3D scene stays mounted while the scroll chapters move its camera. */
+/** 무대 하나, 이야기 하나: 3D 장면은 계속 떠 있고 스크롤 단계가 카메라를 움직인다. */
 export function UnifiedJourney({ snapshot, lang, onChangeMode, exploring, onExitExplore }: UnifiedJourneyProps) {
   const { chapter, setChapter, setAtJeju, preset } = useChapterSync(exploring);
   const [explorePreset, setExplorePreset] = useState<CameraPreset>(preset);
@@ -46,7 +46,7 @@ export function UnifiedJourney({ snapshot, lang, onChangeMode, exploring, onExit
   const [hoveredSpot, setHoveredSpot] = useState<HoveredSpot | null>(null);
   const isStorm = snapshot.mode === 'STORM';
 
-  // exploring starts where the story was, and the page stops scrolling underneath it
+  // 탐색은 이야기가 있던 자리에서 시작하고, 그 아래 페이지는 스크롤을 멈춘다
   useEffect(() => {
     if (!exploring) return;
     setExplorePreset(preset);
@@ -103,7 +103,7 @@ export function UnifiedJourney({ snapshot, lang, onChangeMode, exploring, onExit
         </div>
       )}
 
-      {/* the hero already shows the headline numbers, so the bar joins from the first chapter on */}
+      {/* 첫 화면에 이미 주요 수치가 있으므로, 이 막대는 첫 단계부터 나타난다 */}
       <div className={`story-telemetry ${chapter === 'hero' && !exploring ? 'is-hidden' : ''}`}>
         <TelemetryBar snapshot={snapshot} lang={lang} />
       </div>

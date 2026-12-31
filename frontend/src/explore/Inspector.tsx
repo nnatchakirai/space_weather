@@ -12,7 +12,7 @@ interface InspectorProps {
   lang: Lang;
 }
 
-/** Collapsible right-hand panel with every live figure, shown while exploring the 3D scene. */
+/** 모든 실시간 수치를 담은 접이식 오른쪽 패널. 3D 장면을 탐색할 때 보인다. */
 export function Inspector({ snapshot, lang }: InspectorProps) {
   const t = translations[lang];
   const [panelOpen, setPanelOpen] = useState(true);

@@ -49,7 +49,7 @@ export function useSpaceWeather() {
           setError(null);
         }
       } catch {
-        // ignore malformed chunk
+        // 깨진 조각은 무시한다
       }
     });
 

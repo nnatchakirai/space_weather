@@ -106,7 +106,7 @@ class FeedTest {
 
 	@Test
 	void waitsForTheNextForecastIssue() {
-		// 18:00 in Korea is 09:00 UTC, so the next three-hourly issue is due at 12:00 UTC.
+		// 한국의 18:00은 09:00 UTC이므로, 3시간마다 나오는 다음 예보는 12:00 UTC에 나올 예정이다.
 		assertEquals(Instant.parse("2026-12-24T12:00:00Z"),
 				KasaApiClient.nextIssue("2026-12-24 18:00", Duration.ofHours(3), T0));
 		assertNull(KasaApiClient.nextIssue("unknown", Duration.ofHours(3), T0));

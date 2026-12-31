@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { SPACE_ASSETS } from './spaceAssets';
 
 /**
- * Sky frame: x toward right ascension 0h, y toward the north celestial pole, right-handed.
- * The band of the Milky Way is swung round to run behind the overview, so the sky is real but not dated.
+ * 하늘 좌표계: x는 적경 0h, y는 천구 북극 방향이며 오른손 좌표계다.
+ * 은하수 띠가 전체 장면 뒤를 지나도록 돌려 놓았으므로, 하늘은 진짜지만 특정 날짜의 모습은 아니다.
  */
 function skyToScene(): THREE.Matrix3 {
   const dir = (raDeg: number, decDeg: number) => {
@@ -16,7 +16,7 @@ function skyToScene(): THREE.Matrix3 {
     const n = north.clone().addScaledVector(c, -north.dot(c)).normalize();
     return new THREE.Matrix4().makeBasis(c, n, new THREE.Vector3().crossVectors(c, n));
   };
-  // galactic centre and north galactic pole, J2000
+  // 은하 중심과 은하 북극, J2000 기준
   const real = frame(dir(266.405, -28.936), dir(192.859, 27.128));
   const staged = frame(new THREE.Vector3(0.12, 0.2, -1), new THREE.Vector3(-0.42, 1, 0));
   return new THREE.Matrix3().setFromMatrix4(staged.multiply(real.transpose()));
@@ -29,7 +29,7 @@ const PROJECT_AT_INFINITY = /* glsl */ `
   }
 `;
 
-/** Real sky: NASA's Milky Way map for the glow, and catalogued stars drawn as points so they stay sharp. */
+/** 실제 하늘. 은은한 빛은 NASA의 은하수 지도로, 별은 목록의 별을 점으로 그려 또렷하게 보인다. */
 export function createSky(pixelRatio: number) {
   const group = new THREE.Group();
   group.renderOrder = -10;
@@ -55,10 +55,10 @@ export function createSky(pixelRatio: number) {
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
-        // the map is centred on 0h with right ascension growing to the left
+        // 지도의 가운데가 0h이고 적경은 왼쪽으로 갈수록 커진다
         vec2 uv = vec2(fract(0.5 - atan(-d.z, d.x) / 6.2831853), asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5);
         vec3 c = texture2D(uMap, uv).rgb;
-        // the source lifts empty sky to grey: fall off to black there and keep the band below the text
+        // 원본은 빈 하늘이 회색으로 떠 있다. 그곳은 검정으로 떨어뜨리고, 은하수 띠는 글자보다 어둡게 둔다
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         c *= smoothstep(0.02, 0.34, lum) * 0.085;
         gl_FragColor = vec4(c, 1.0);
@@ -85,7 +85,7 @@ export function createSky(pixelRatio: number) {
       ${PROJECT_AT_INFINITY}
       void main() {
         gl_Position = atInfinity(uToScene * position);
-        // 2.512 per magnitude is the true ratio; softened so faint stars still register on a screen
+        // 실제 비율은 1등급당 2.512배다. 어두운 별도 화면에 보이도록 완화했다
         float light = pow(1.62, 3.2 - mag);
         gl_PointSize = clamp(1.25 + sqrt(light) * 0.95, 1.4, 4.6) * uDpr;
         vec3 blue = vec3(0.66, 0.78, 1.0);
@@ -104,7 +104,7 @@ export function createSky(pixelRatio: number) {
     `,
     transparent: true,
     depthWrite: false,
-    // drawn after the solid bodies, so the depth test is what keeps stars from shining through the Earth and Sun
+    // 속이 찬 천체 뒤에 그리므로, 깊이 검사가 지구와 태양을 뚫고 별이 비치는 것을 막아 준다
     blending: THREE.AdditiveBlending,
   });
   owned.push(glowMat, glow.geometry, starGeo, starMat);
@@ -115,7 +115,7 @@ export function createSky(pixelRatio: number) {
       if (disposed) return tex.dispose();
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.wrapS = THREE.RepeatWrapping;
-      // no mipmaps: the wrap at 0h/24h would otherwise show as a seam
+      // 밉맵을 쓰지 않는다. 쓰면 0h/24h가 만나는 곳에 이음매가 보인다
       tex.generateMipmaps = false;
       tex.minFilter = THREE.LinearFilter;
       owned.push(tex);
@@ -125,7 +125,7 @@ export function createSky(pixelRatio: number) {
     () => console.warn('[scene] the Milky Way map could not be loaded')
   );
 
-  // four int16 per star: right ascension / 180°, declination / 90°, magnitude x1000, B-V x1000
+  // 별마다 int16 네 개: 적경 / 180°, 적위 / 90°, 등급 x1000, B-V x1000
   fetch(`${SPACE_ASSETS}stars.bin`)
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
     .then((buf) => {

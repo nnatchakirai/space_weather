@@ -36,7 +36,7 @@ export function HeroChapter({ snapshot, lang, onChangeMode, jumpTo }: ChapterPro
 
       <div className="hero-base">
         <div className="hero-telemetry">
-          {/* in the order the wind travels: space, the Earth, Korea, then the forecast */}
+          {/* 바람이 지나는 순서대로: 우주, 지구, 한국, 그리고 예보 */}
           <div className="telemetry-cell">
             <strong className="telemetry-val measure">
               {snapshot.solarWind.bulkSpeed.toFixed(0)}

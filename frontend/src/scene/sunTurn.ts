@@ -1,28 +1,28 @@
 import * as THREE from 'three';
 
-/** How quickly a released turn coasts to rest, and how quickly the Sun faces the Earth again, per second. */
+/** 놓은 뒤 회전이 잦아드는 빠르기와, 태양이 다시 지구를 향하는 빠르기(초당). */
 const COAST = 3;
 const RETURN = 2.5;
-/** While exploring the Sun turns by itself, once in five minutes. In life it takes about 27 days as seen from the Earth. */
+/** 탐색 중에는 태양이 5분에 한 바퀴씩 저절로 돈다. 실제로는 지구에서 볼 때 약 27일이 걸린다. */
 const EXPLORE_RATE = (Math.PI * 2) / 300;
-/** What lies over the scene and keeps its own pointer: text to select, buttons to press. */
+/** 장면 위에 놓여 포인터를 직접 받는 것: 선택할 글, 누를 버튼. */
 const OVER_SCENE = 'header, nav, button, a, .instrument-sheet, .story-telemetry, .sim-banner';
 
 interface SunTurnOptions {
-  /** True while the story shows the Sun up close. */
+  /** 이야기가 태양을 가까이 보여 주는 동안 true. */
   active: () => boolean;
-  /** True while the visitor explores freely and drags move the camera instead. */
+  /** 방문자가 자유롭게 탐색해서, 끌면 카메라가 움직이는 동안 true. */
   exploring: () => boolean;
-  /** Whether this point of the window lies on the Sun. */
+  /** 창의 이 지점이 태양 위에 있는지 여부. */
   onSun: (x: number, y: number) => boolean;
-  /** The Sun's radius on the screen in pixels. */
+  /** 화면에 보이는 태양의 반지름(픽셀). */
   radiusPx: () => number;
 }
 
 /**
- * Lets the visitor turn the Sun by dragging it sideways in the story, to see spots near its edge. The whole Sun
- * turns as one, because this changes the side looked at, not the time: the spots keep the places reported today.
- * It listens on the window, since the story's sections lie over the scene. Vertical moves still scroll the page.
+ * 이야기에서 방문자가 태양을 옆으로 끌어 돌려, 가장자리 근처의 흑점을 볼 수 있게 한다. 바뀌는 것은 시간이 아니라
+ * 보는 방향이므로 태양 전체가 하나로 돌고, 흑점은 오늘 보고된 위치를 지킨다.
+ * 이야기 섹션이 장면을 덮고 있으므로 window에서 입력을 받는다. 위아래로 움직이면 그대로 페이지가 스크롤된다.
  */
 export function createSunTurn(spinner: THREE.Object3D, { active, exploring, onSun, radiusPx }: SunTurnOptions) {
   const root = document.documentElement;
@@ -49,7 +49,7 @@ export function createSunTurn(spinner: THREE.Object3D, { active, exploring, onSu
       return;
     }
     if (e.pointerId !== held) return;
-    // the surface under the pointer keeps up with it at the middle of the disc
+    // 원반 가운데에서는 포인터 아래의 표면이 포인터와 같은 속도로 따라온다
     const step = (e.clientX - lastX) / Math.max(radiusPx(), 1);
     const dt = Math.max((e.timeStamp - lastMove) / 1000, 0.001);
     turn += step;
@@ -60,7 +60,7 @@ export function createSunTurn(spinner: THREE.Object3D, { active, exploring, onSu
   const onUp = (e: PointerEvent) => {
     if (e.pointerId !== held) return;
     held = null;
-    // held still before letting go: it stays where it was put
+    // 멈춘 채로 있다가 놓으면 놓은 자리에 그대로 있는다
     if (e.type === 'pointercancel' || e.timeStamp - lastMove > 80) speed = 0;
     root.classList.remove('is-turning-sun');
   };
@@ -82,12 +82,12 @@ export function createSunTurn(spinner: THREE.Object3D, { active, exploring, onSu
       if (exploring()) {
         root.classList.remove('can-turn-sun');
         speed = 0;
-        // west is to the right with north up, so the near side moves that way, as the real one does
+        // 북쪽이 위일 때 서쪽이 오른쪽이므로, 실제 태양처럼 가까운 면이 그쪽으로 움직인다
         turn += dt * EXPLORE_RATE;
       } else if (!active()) {
         root.classList.remove('can-turn-sun');
         speed = 0;
-        // back the short way to the side that faces the Earth
+        // 지구를 향한 면으로 가까운 쪽을 따라 돌아온다
         turn = Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.exp(-dt * RETURN);
       } else if (held === null) {
         turn += speed * dt;
